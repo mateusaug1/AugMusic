@@ -19,11 +19,24 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import kotlinx.coroutines.delay
+import java.util.Calendar
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -60,9 +73,8 @@ import androidx.media3.session.MediaController
 
 private val NAV_ITEMS = listOf(
     GlassTab("home", Icons.Default.Home, "Início"),
-    GlassTab("library", Icons.Default.LibraryMusic, "Biblioteca"),
-    GlassTab("search", Icons.Default.Search, "Pesquisa"),
-    GlassTab("settings", Icons.Default.Settings, "Config.")
+    GlassTab("stats", Icons.Default.BarChart, "Estatísticas"),
+    GlassTab("library", Icons.Default.LibraryMusic, "Biblioteca")
 )
 
 @Composable
@@ -90,6 +102,11 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
     var showTimer by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
+    var showQuick by remember { mutableStateOf(false) }
+    var showWrapped by remember { mutableStateOf(false) }
+    var radioPool by remember { mutableStateOf<List<AudioTrack>?>(null) }
+    var playSource by remember { mutableStateOf("Biblioteca") }
+    var lastTab by remember { mutableStateOf("home") }
     var currentTrack by remember { mutableStateOf<AudioTrack?>(null) }
     var lyricsText by remember { mutableStateOf<String?>(null) }
     var lyricsLoading by remember { mutableStateOf(false) }
@@ -161,6 +178,64 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
     }
     val playlistNames = remember(vm.playlists) { vm.playlists.keys.sortedWith(compareBy<String, String>(AppCollator) { it }) }
 
+    val playCounts = remember(vm.playEvents) {
+        val m = HashMap<Long, Int>()
+        for (e in vm.playEvents) m[e.id] = (m[e.id] ?: 0) + 1
+        m
+    }
+    LaunchedEffect(nav.destination) {
+        if (nav.destination == "home" || nav.destination == "stats" || nav.destination == "library") lastTab = nav.destination
+    }
+
+    // ---------------- foto de perfil
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            vm.setProfilePhoto(uri.toString())
+        }
+    }
+
+    // ---------------- histórico: conta uma reprodução depois de ~metade da música
+    LaunchedEffect(ps.currentMediaId) {
+        val id = ps.currentMediaId ?: return@LaunchedEffect
+        var listened = 0L
+        var counted = false
+        var lastPos = ps.positionMs
+        while (true) {
+            delay(1000)
+            val pos = ps.positionMs
+            if (counted && pos + 5000L < lastPos) { listened = 0L; counted = false } // repetiu a faixa
+            lastPos = pos
+            if (ps.isPlaying) listened += 1000L
+            val dur = if (ps.durationMs > 0L) ps.durationMs else (data.byId[id]?.duration ?: 0L)
+            val threshold = when {
+                dur <= 0L -> 30_000L
+                dur < 40_000L -> dur * 6 / 10
+                else -> minOf(maxOf(dur / 2, 20_000L), 120_000L)
+            }
+            if (!counted && listened >= threshold) {
+                counted = true
+                val t = data.byId[id] ?: vm.rawTracks.firstOrNull { it.id == id }
+                if (t != null) vm.recordPlay(t, if (dur > 0L) dur else listened)
+            }
+        }
+    }
+
+    // ---------------- rádio infinita: mantém a fila sempre abastecida
+    LaunchedEffect(radioPool, ps.currentIndex, ps.queue.size) {
+        val pool = radioPool ?: return@LaunchedEffect
+        val player = controller ?: return@LaunchedEffect
+        val remaining = ps.queue.size - ps.currentIndex - 1
+        if (ps.currentIndex >= 0 && remaining < 4) {
+            val recent = ps.queue.takeLast(40).mapNotNull { it.mediaId }
+            val lastArtist = ps.queue.lastOrNull()?.artist
+            val batch = Radio.nextBatch(pool, playCounts, vm.favorites, recent, 10, lastArtist)
+            if (batch.isNotEmpty()) player.addMediaItems(batch.map { toMediaItem(context, it) })
+        }
+    }
+
     LaunchedEffect(ps.currentMediaId, data) {
         ps.currentMediaId?.let { id ->
             (data.byId[id] ?: vm.rawTracks.firstOrNull { it.id == id })?.let { currentTrack = it }
@@ -218,6 +293,15 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
             context.toast("O player ainda está iniciando. Tente de novo em instantes.")
             return
         }
+        radioPool = null
+        playSource = when {
+            nav.destination == "library" && nav.collectionLabel != null -> nav.collectionLabel ?: "Biblioteca"
+            nav.destination == "library" && nav.playlist != null -> nav.playlist ?: "Playlist"
+            nav.destination == "search" -> "Pesquisa"
+            nav.destination == "stats" -> "Estatísticas"
+            nav.destination == "home" -> "Início"
+            else -> "Biblioteca"
+        }
         val safeQueue = if (queue.any { it.id == track.id }) queue else listOf(track)
         val index = safeQueue.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
         player.setMediaItems(safeQueue.map { toMediaItem(context, it) }, index, 0L)
@@ -233,11 +317,31 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
             return
         }
         if (list.isEmpty()) return
+        radioPool = null
+        playSource = if (shuffled) "Aleatório" else "Início"
         val ordered = if (shuffled) list.shuffled() else list
         player.setMediaItems(ordered.map { toMediaItem(context, it) }, 0, 0L)
         player.prepare()
         player.play()
         currentTrack = ordered.first()
+    }
+
+    fun startRadio(pool: List<AudioTrack>) {
+        val player = controller
+        if (player == null) {
+            context.toast("O player ainda está iniciando. Tente de novo em instantes.")
+            return
+        }
+        if (pool.isEmpty()) return
+        val first = Radio.nextBatch(pool, playCounts, vm.favorites, emptyList(), 12, null)
+        if (first.isEmpty()) return
+        player.shuffleModeEnabled = false
+        player.setMediaItems(first.map { toMediaItem(context, it) }, 0, 0L)
+        player.prepare()
+        player.play()
+        currentTrack = first.first()
+        playSource = "Rádio infinita"
+        radioPool = pool
     }
 
     fun handleGesture(action: GestureAction) {
@@ -261,11 +365,12 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
             play = { t, q -> playTrack(t, q) },
             playList = { l, s -> playList(l, s) },
             menu = { menuTrack = it },
-            openFull = { showFull = true }
+            openFull = { showFull = true },
+            startRadio = { startRadio(it) }
         )
     }
 
-    BackHandler(enabled = nav.canGoBack && !showFull) { nav.back() }
+    BackHandler(enabled = nav.canGoBack && !showFull && !showWrapped) { nav.back() }
 
     // ===================================================================== layout (Liquid Glass)
 
@@ -276,11 +381,19 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
     // Enquanto há painel/diálogo aberto o app atrás é desfocado (Android 12+), como nos sheets do iOS 26.
     val anyModal = menuTrack != null || detailsTrack != null || editingTrack != null || deleteCandidate != null ||
         playlistToDelete != null || showCreatePlaylist || showAddToPlaylist || showSort || showQueue ||
-        showLyrics || showTimer || showSpeed || showEqualizer
+        showLyrics || showTimer || showSpeed || showEqualizer || showQuick
     val modalBlur by animateDpAsState(
         targetValue = if (anyModal && GLASS_BLUR_SUPPORTED) 16.dp else 0.dp,
         animationSpec = tween(280), label = "modalBlur"
     )
+
+    val showTop = (nav.destination == "home" || nav.destination == "stats" ||
+        (nav.destination == "library" && !nav.inLibraryDetail))
+    val topTitle = when (nav.destination) {
+        "stats" -> "Estatísticas"
+        "library" -> "Biblioteca"
+        else -> null
+    }
 
     CompositionLocalProvider(
         LocalGlassBackdrop provides backdrop,
@@ -288,37 +401,54 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
     ) {
         Box(Modifier.fillMaxSize().then(if (modalBlur > 0.5.dp) Modifier.blur(modalBlur) else Modifier)) {
             Box(Modifier.fillMaxSize().liquidBackground()) {
-                // Conteúdo das telas: é a "fonte" do blur das barras, e rola POR BAIXO delas.
-                Box(
-                    Modifier.fillMaxSize()
-                        .glassSource(backdrop)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                ) {
-                    Crossfade(targetState = nav.destination, animationSpec = tween(220), label = "destination") { dest ->
-                        when (dest) {
-                            "library" -> LibraryScreen(
-                                data = data, vm = vm, nav = nav, ps = ps, actions = actions,
-                                hasPermission = hasPermission, onRequestPermission = requestPermission,
-                                onShowSort = { showSort = true },
-                                onNewPlaylist = { pendingPlaylistTrack = null; showCreatePlaylist = true },
-                                onDeletePlaylist = { playlistToDelete = it }
+                Column(Modifier.fillMaxSize()) {
+                    if (showTop) {
+                        AppTopBar(
+                            title = topTitle,
+                            photoUri = vm.profilePhoto,
+                            onSearch = { nav.openSearch() },
+                            onProfile = { showQuick = true }
+                        )
+                    }
+                    // Conteúdo das telas: é a "fonte" do blur das barras, e rola POR BAIXO delas.
+                    Box(
+                        Modifier.weight(1f).fillMaxWidth()
+                            .glassSource(backdrop)
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(
+                                    if (showTop) WindowInsetsSides.Horizontal
+                                    else WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                                )
                             )
-                            "search" -> SearchScreen(data, vm, nav, ps, actions)
-                            "settings" -> SettingsScreen(
-                                vm = vm, nav = nav, hasPermission = hasPermission,
-                                hasCurrentTrack = currentTrack != null,
-                                onOpenPlayer = { showFull = true },
-                                onShowInLibrary = { nav.showTrackInLibrary(it) }
-                            )
-                            else -> HomeScreen(
-                                data = data, vm = vm, nav = nav, ps = ps, current = currentTrack, actions = actions,
-                                hasPermission = hasPermission, onRequestPermission = requestPermission
-                            )
+                    ) {
+                        Crossfade(targetState = nav.destination, animationSpec = tween(220), label = "destination") { dest ->
+                            when (dest) {
+                                "library" -> LibraryScreen(
+                                    data = data, vm = vm, nav = nav, ps = ps, actions = actions,
+                                    hasPermission = hasPermission, onRequestPermission = requestPermission,
+                                    onShowSort = { showSort = true },
+                                    onNewPlaylist = { pendingPlaylistTrack = null; showCreatePlaylist = true },
+                                    onDeletePlaylist = { playlistToDelete = it }
+                                )
+                                "stats" -> StatsScreen(data = data, vm = vm, actions = actions, onWrapped = { showWrapped = true })
+                                "search" -> SearchScreen(data, vm, nav, ps, actions)
+                                "settings" -> SettingsScreen(
+                                    vm = vm, nav = nav, hasPermission = hasPermission,
+                                    hasCurrentTrack = currentTrack != null,
+                                    onOpenPlayer = { showFull = true },
+                                    onShowInLibrary = { nav.showTrackInLibrary(it) }
+                                )
+                                else -> HomeScreen(
+                                    data = data, vm = vm, nav = nav, ps = ps, current = currentTrack, actions = actions,
+                                    hasPermission = hasPermission, onRequestPermission = requestPermission,
+                                    playCounts = playCounts
+                                )
+                            }
                         }
                     }
                 }
 
-                // Barras flutuantes de vidro: mini player + tab bar.
+                // Barras flutuantes de vidro: mini player + (atualizar | tab bar).
                 Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .onSizeChanged { barsHeight = with(density) { it.height.toDp() } }
@@ -331,12 +461,31 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
                             onOpenFull = { showFull = true }, onMenu = { menuTrack = mini }
                         )
                     }
-                    GlassTabBar(
-                        tabs = NAV_ITEMS,
-                        selectedId = nav.destination,
-                        onSelect = { nav.select(it) },
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp)
-                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(58.dp)
+                                .glass(CircleShape, elevation = 12.dp, backdrop = true)
+                                .clip(CircleShape)
+                                .clickable { if (hasPermission) vm.refresh() else requestPermission() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (vm.isLoading) {
+                                CircularProgressIndicator(color = c.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
+                            } else {
+                                Icon(Icons.Default.Refresh, "Atualizar biblioteca", tint = c.text, modifier = Modifier.size(26.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        GlassTabBar(
+                            tabs = NAV_ITEMS,
+                            selectedId = if (nav.destination in listOf("home", "stats", "library")) nav.destination else lastTab,
+                            onSelect = { nav.select(it) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 
@@ -352,6 +501,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
                         track = full, ps = ps, controller = controller, settings = settings,
                         isFavorite = full.id in vm.favorites,
                         sleepActive = sleepState.mode != SleepMode.OFF,
+                        sourceLabel = playSource,
                         onClose = { showFull = false },
                         onFavorite = { vm.toggleFavorite(full.id) },
                         onLyrics = { showLyrics = true },
@@ -374,6 +524,15 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
                         onGesture = { handleGesture(it) }
                     )
                 }
+            }
+
+            // Wrapped: história em telas (sobreposição)
+            AnimatedVisibility(
+                visible = showWrapped,
+                enter = fadeIn(tween(300)) + slideInVertically(tween(360)) { it / 6 },
+                exit = fadeOut(tween(220))
+            ) {
+                WrappedScreen(data = data, events = vm.playEvents, onClose = { showWrapped = false })
             }
         }
     }
@@ -548,4 +707,19 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
 
     if (showEqualizer) EqualizerDialog(onDismiss = { showEqualizer = false })
     if (showQueue) QueueSheet(ps = ps, controller = controller, onDismiss = { showQueue = false })
+
+    if (showQuick) {
+        QuickActionsSheet(
+            photoUri = vm.profilePhoto,
+            year = remember { Calendar.getInstance().get(Calendar.YEAR) },
+            onChangePhoto = { photoPicker.launch(arrayOf("image/*")) },
+            onResetPhoto = { vm.setProfilePhoto(null) },
+            onWrapped = { showQuick = false; showWrapped = true },
+            onSettings = { showQuick = false; nav.openSettings(null) },
+            onStats = { showQuick = false; nav.openStats() },
+            onCast = { showQuick = false; openCastSettings(context) },
+            onRefresh = { showQuick = false; if (hasPermission) vm.refresh() else requestPermission() },
+            onDismiss = { showQuick = false }
+        )
+    }
 }

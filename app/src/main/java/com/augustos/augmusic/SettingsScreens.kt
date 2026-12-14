@@ -365,16 +365,7 @@ private fun PlayerPage(vm: MainViewModel, hasCurrentTrack: Boolean, onOpenPlayer
     val s = vm.settings
     PageScaffold("Player", onBack) {
         Section("Player Full") {
-            ChoiceRow("Estilo da capa", CoverStyle.entries.map { it to it.label }, s.coverStyle) { v ->
-                vm.updateSettings { it.copy(coverStyle = v) }
-            }
-            SliderRow("Tamanho da capa", "${s.coverSizePct}%", s.coverSizePct.toFloat(), 55f..100f) { v ->
-                vm.updateSettings { it.copy(coverSizePct = v.toInt()) }
-            }
-            SliderRow("Cantos arredondados", "${s.coverCorner} dp", s.coverCorner.toFloat(), 0f..48f) { v ->
-                vm.updateSettings { it.copy(coverCorner = v.toInt()) }
-            }
-            ToggleRow("Animações da capa", "Zoom ao pausar e transição entre músicas", s.coverAnimation) { on ->
+            ToggleRow("Animações da capa", "Transição suave entre as capas ao trocar de música", s.coverAnimation) { on ->
                 vm.updateSettings { it.copy(coverAnimation = on) }
             }
             ChoiceRow("Fundo", BackgroundMode.entries.map { it to it.label }, s.backgroundMode) { v ->
@@ -394,7 +385,7 @@ private fun PlayerPage(vm: MainViewModel, hasCurrentTrack: Boolean, onOpenPlayer
             SliderRow("Tamanho dos controles", "${s.controlsScalePct}%", s.controlsScalePct.toFloat(), 80f..130f) { v ->
                 vm.updateSettings { it.copy(controlsScalePct = v.toInt()) }
             }
-            ToggleRow("Controles secundários", "Aleatório, repetir e favorito", s.showSecondaryControls) { on ->
+            ToggleRow("Controles secundários", "Aleatório, volume e repetir", s.showSecondaryControls) { on ->
                 vm.updateSettings { it.copy(showSecondaryControls = on) }
             }
             ActionRow(Icons.Default.PlayCircle, "Visualizar Player Full", "Abre o player com a música atual") {
@@ -918,7 +909,7 @@ private fun AboutPage(vm: MainViewModel, onBack: () -> Unit) {
             val code = info.versionCode.toString()
             name to code
         } catch (_: Exception) {
-            "13.0.0" to "13"
+            "22.0.0" to "22"
         }
     }
     PageScaffold("Sobre", onBack) {

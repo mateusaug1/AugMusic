@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -69,7 +72,11 @@ internal fun SearchScreen(
     val showArtists = filter == "Tudo" || filter == "Artistas"
 
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-        Text("Pesquisa", color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp, bottom = 10.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            GlassIconButton(onClick = { nav.back() }, icon = Icons.Default.ArrowBack, contentDescription = "Voltar", tint = c.accentFg)
+            Spacer(Modifier.width(12.dp))
+            Text("Pesquisa", color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },

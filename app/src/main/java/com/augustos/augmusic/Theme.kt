@@ -17,15 +17,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-internal const val DEFAULT_ACCENT: Int = 0xFFB7F36B.toInt()
+internal const val DEFAULT_ACCENT: Int = 0xFFF8A5D2.toInt()
 
 internal val ACCENT_SWATCHES: List<Int> = listOf(
-    0xFFB7F36B, 0xFF5EEAD4, 0xFF60A5FA, 0xFFA78BFA, 0xFFF472B6,
+    0xFFF8A5D2, 0xFFB7F36B, 0xFF5EEAD4, 0xFF60A5FA, 0xFFA78BFA,
     0xFFFB923C, 0xFFFACC15, 0xFFF87171, 0xFF34D399, 0xFF94A3B8
 ).map { it.toInt() }
 
@@ -45,8 +46,20 @@ internal class WColors(
     val accentSoft: Color,
     val gradTop: Color,
     val danger: Color,
-    val useGradients: Boolean
+    val useGradients: Boolean,
+    /** Contêiner profundo e saturado da cor de destaque (chip selecionado, cartões, avatar). */
+    val container: Color,
+    val onContainer: Color,
+    /** Contêineres secundários (cartões de acesso rápido). */
+    val container2: Color,
+    val container3: Color
 )
+
+private fun hueOf(c: Color): Float {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(c.toArgb(), hsv)
+    return hsv[0]
+}
 
 internal fun onColorFor(c: Color): Color = if (c.luminance() > 0.5f) Color(0xFF10120F) else Color.White
 
@@ -58,25 +71,31 @@ internal fun contrastRatio(a: Color, b: Color): Float {
 
 internal fun buildColors(dark: Boolean, accent: Color, gradients: Boolean): WColors =
     if (dark) {
-        val bg = lerp(Color(0xFF0C0E0B), accent, 0.035f)
+        val bg = lerp(Color(0xFF050505), accent, 0.02f)
+        val h = hueOf(accent)
         WColors(
             dark = true,
             bg = bg,
-            surface = lerp(Color(0xFF161915), accent, 0.06f),
-            surfaceHigh = lerp(Color(0xFF20241E), accent, 0.09f),
+            surface = lerp(Color(0xFF111010), accent, 0.05f),
+            surfaceHigh = lerp(Color(0xFF1C1A1B), accent, 0.07f),
             outline = Color.White.copy(alpha = 0.10f),
             text = Color(0xFFF2F4EF),
-            muted = Color(0xFFA3AA9E),
+            muted = Color(0xFFA9A3A7),
             accent = accent,
             onAccent = onColorFor(accent),
             accentFg = accent,
             accentSoft = accent.copy(alpha = 0.16f),
             gradTop = lerp(bg, accent, 0.20f),
             danger = Color(0xFFFF6B6B),
-            useGradients = gradients
+            useGradients = gradients,
+            container = Color.hsv(h, 0.92f, 0.52f),
+            onContainer = Color(0xFFFFE3F3),
+            container2 = Color.hsv((h + 75f) % 360f, 0.60f, 0.40f),
+            container3 = Color.hsv(h, 0.20f, 0.42f)
         )
     } else {
         val bg = lerp(Color(0xFFF7F8F4), accent, 0.04f)
+        val h = hueOf(accent)
         WColors(
             dark = false,
             bg = bg,
@@ -91,7 +110,11 @@ internal fun buildColors(dark: Boolean, accent: Color, gradients: Boolean): WCol
             accentSoft = accent.copy(alpha = 0.20f),
             gradTop = lerp(bg, accent, 0.30f),
             danger = Color(0xFFC62828),
-            useGradients = gradients
+            useGradients = gradients,
+            container = Color.hsv(h, 0.30f, 1f),
+            onContainer = Color(0xFF2A1022),
+            container2 = Color.hsv((h + 75f) % 360f, 0.28f, 1f),
+            container3 = Color.hsv(h, 0.10f, 0.96f)
         )
     }
 

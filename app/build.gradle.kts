@@ -13,8 +13,8 @@ android {
         applicationId = "com.augustos.augmusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "13.0.0"
+        versionCode = 22
+        versionName = "22.0.0"
         // Metadado de compilação exibido em Configurações › Sobre.
         buildConfigField("String", "BUILD_DATE", "\"${LocalDate.now()}\"")
     }

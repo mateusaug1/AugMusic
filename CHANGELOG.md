@@ -1,5 +1,44 @@
 # WMusic — Changelog
 
+## V22.0 (versionCode 22) — redesign completo (inspirado nos prints do LastWave)
+
+> Não compilado no ambiente de desenvolvimento (sem Android SDK). Rode `./gradlew assembleDebug` e teste no aparelho.
+> Favoritos, playlists, edições, ordenação, equalizador, letras e backup continuam funcionando como antes.
+
+### Visual
+- **Nova identidade:** fundo preto, cor de destaque rosa (padrão para instalações novas; quem já escolheu outra cor mantém a sua),
+  contêineres profundos saturados (chip selecionado, cartões, avatar) e cantos bem arredondados. O Liquid Glass foi mantido.
+- **Barra superior:** marca com ícone de onda + WMusic, botão de pesquisa e avatar de perfil. Em Estatísticas/Biblioteca mostra o título da tela.
+- **Navegação:** 3 abas — Início · Estatísticas · Biblioteca — e botão redondo de atualizar a biblioteca ao lado da barra.
+  Pesquisa abre pelo botão da barra superior; Configurações, pelo avatar (Ações rápidas). "Voltar" retorna à tela de origem.
+- **Mini Player:** cápsula com capa redonda, título em destaque, play rosa grande, próxima em vidro e linha de progresso.
+
+### Início
+- Filtros em pílula: Tudo · Favoritas · Recentes · Mais ouvidas · Descobrir · Playlists (listas completas com Tocar/Aleatório).
+- Saudação grande + data. **Rádio infinita** (cartão com a capa): fila sem fim, ponderada por favoritas e plays, evitando repetir artista/faixas recentes.
+- **Acesso rápido:** Músicas curtidas, Descobrir (ainda não ouvidas, lista do dia) e Mix descoberta (artistas que você ouve + novidades).
+- **Seu som:** vibrações por gênero da biblioteca (rádio instantâneo); seta expande todas.
+- Seções: Tocadas recentemente, Adicionadas recentemente, Favoritas, Álbuns, Artistas.
+
+### Estatísticas (novo)
+- O app passa a registrar o histórico de reprodução **neste aparelho** (arquivo local; conta após ~metade da música, máx. 2 min).
+- Períodos Hoje/7 dias/30 dias/1 ano/Sempre: plays, músicas, artistas, álbuns, tempo ouvido, atividade dos últimos 7 dias e sequência,
+  top músicas, artistas, álbuns e gêneros, histórico recente e "Limpar histórico".
+- **Wrapped:** história em telas do ano (minutos, artista e música nº 1, top 5, gênero/álbum, resumo) com compartilhar.
+
+### Ações rápidas (avatar)
+- Trocar/redefinir foto de perfil, Wrapped, Configurações, Estatísticas de escuta, Atualizar biblioteca e Transmitir (abre o seletor de saída do Android).
+
+### Player Full
+- Capa **em tela cheia** que esmaece para o fundo; cabeçalho "JOGANDO AGORA" + origem (Rádio infinita, álbum, playlist, Pesquisa…).
+- Título grande, favorito e letras em botões redondos, barra de progresso em pílula com marcador vertical, tempo restante,
+  chip de formato real ("Opus • 157 kbps • 48 kHz") que abre os detalhes, anterior · Reproduzir/Pausar · próxima, e Aleatório · Volume · Repetir.
+- Fila, equalizador, temporizador e velocidade agora ficam no menu ⋮. O player usa sempre a paleta escura sobre a capa.
+- Configurações do player: removidos tamanho/estilo/cantos da capa (não se aplicam ao novo layout).
+
+### Não incluído (dependem de servidor/contas)
+- Podcasts, "Geleia/Jam" (escuta em grupo), scrobbling online. Rádio, Descobrir e estatísticas funcionam 100% com a sua biblioteca local.
+
 ## V13.1 — Liquid Glass (inspirado no iOS 26)
 
 > Não compilado no ambiente de desenvolvimento (sem Android SDK). Rode `./gradlew assembleDebug` e teste no aparelho.

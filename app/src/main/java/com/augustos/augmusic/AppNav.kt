@@ -16,6 +16,9 @@ internal class AppNav {
     var settingsPage by mutableStateOf<String?>(null)
     var focusTrackId by mutableStateOf<Long?>(null)
 
+    /** Destino para onde "voltar" leva ao sair de Pesquisa/Configurações. */
+    var returnTo by mutableStateOf("home")
+
     val inLibraryDetail: Boolean get() = collectionLabel != null || playlist != null
     val canGoBack: Boolean
         get() = destination != "home"
@@ -57,8 +60,19 @@ internal class AppNav {
     }
 
     fun openSettings(page: String?) {
+        if (destination != "settings") returnTo = destination
         settingsPage = page
         destination = "settings"
+    }
+
+    fun openSearch() {
+        if (destination != "search") returnTo = destination
+        destination = "search"
+    }
+
+    fun openStats() {
+        clearDetail()
+        destination = "stats"
     }
 
     fun showTrackInLibrary(track: AudioTrack) {
@@ -72,6 +86,10 @@ internal class AppNav {
         when {
             destination == "settings" && settingsPage != null -> settingsPage = null
             destination == "library" && inLibraryDetail -> clearDetail()
+            destination == "search" || destination == "settings" -> {
+                val target = returnTo.takeIf { it != "search" && it != "settings" } ?: "home"
+                destination = target
+            }
             else -> destination = "home"
         }
     }
@@ -83,7 +101,8 @@ internal class AppActions(
     val play: (AudioTrack, List<AudioTrack>) -> Unit,
     val playList: (List<AudioTrack>, Boolean) -> Unit,
     val menu: (AudioTrack) -> Unit,
-    val openFull: () -> Unit
+    val openFull: () -> Unit,
+    val startRadio: (List<AudioTrack>) -> Unit
 )
 
 /** Mensagem do estado vazio conforme o motivo real (permissão, filtro, biblioteca vazia). */

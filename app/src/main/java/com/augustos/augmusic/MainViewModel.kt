@@ -47,6 +47,41 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         private set
     var lyricsVersion by mutableIntStateOf(0)
         private set
+    var profilePhoto by mutableStateOf(store.profilePhoto)
+        private set
+
+    // ---- histórico de reprodução (V22)
+    private val playStore = PlayStore(application)
+    var playEvents by mutableStateOf<List<PlayEvent>>(emptyList())
+        private set
+
+    init {
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) { playStore.load() }
+            // junta o que já foi registrado enquanto o arquivo carregava
+            playEvents = loaded + playEvents
+        }
+    }
+
+    fun recordPlay(track: AudioTrack, listenedMs: Long) {
+        val e = PlayEvent(
+            ts = System.currentTimeMillis(), id = track.id, listenedMs = listenedMs,
+            title = track.title, artist = track.artist, album = track.album,
+            genre = track.genre?.toString().orEmpty()
+        )
+        playEvents = playEvents + e
+        viewModelScope.launch(Dispatchers.IO) { playStore.append(e) }
+    }
+
+    fun clearStats() {
+        playEvents = emptyList()
+        viewModelScope.launch(Dispatchers.IO) { playStore.clear() }
+    }
+
+    fun setProfilePhoto(uri: String?) {
+        store.profilePhoto = uri
+        profilePhoto = uri
+    }
 
     private var loadJob: Job? = null
     private var debounceJob: Job? = null
@@ -265,7 +300,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         @Suppress("DEPRECATION")
         app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
     } catch (_: Exception) {
-        "13.0.0"
+        "22.0.0"
     }
 
     suspend fun exportBackup(uri: Uri, sections: BackupSections): Result<Unit> {

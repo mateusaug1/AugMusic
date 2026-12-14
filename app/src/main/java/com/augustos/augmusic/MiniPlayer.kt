@@ -55,11 +55,11 @@ internal fun MiniPlayer(
     val c = WC
     val style = settings.miniStyle
     val shape = when (style) {
-        MiniStyle.FLOATING -> RoundedCornerShape(28.dp)
+        MiniStyle.FLOATING -> RoundedCornerShape(44.dp)
         MiniStyle.COMPACT -> RoundedCornerShape(22.dp)
         MiniStyle.BAR -> RoundedCornerShape(0.dp)
     }
-    val cover = if (style == MiniStyle.COMPACT) 40.dp else 50.dp
+    val cover = if (style == MiniStyle.COMPACT) 44.dp else 60.dp
     val outer = if (style == MiniStyle.BAR) Modifier.fillMaxWidth()
     else Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
 
@@ -92,29 +92,32 @@ internal fun MiniPlayer(
             if (settings.miniShowCover) {
                 ArtworkImage(
                     track, Modifier.size(cover),
-                    RoundedCornerShape(if (style == MiniStyle.COMPACT) 14.dp else 18.dp),
+                    if (style == MiniStyle.BAR) RoundedCornerShape(18.dp) else CircleShape,
                     elevated = true
                 )
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {
                 if (settings.miniShowTitle) {
-                    Text(track.title, color = c.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, color = c.text, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (settings.miniShowArtist && style != MiniStyle.COMPACT) {
-                    Text(track.artist, color = c.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, color = c.muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             GlassIconButton(
                 onClick = { controller?.togglePlayPause() },
                 icon = if (ps.showPause) Icons.Default.Pause else Icons.Default.PlayArrow,
                 contentDescription = if (ps.showPause) "Pausar" else "Reproduzir",
-                size = 44.dp, iconSize = 24.dp, prominent = true
+                size = 56.dp, iconSize = 30.dp, prominent = true
             )
             if (settings.miniShowNext) {
-                IconButton(onClick = { controller?.seekToNext() }) {
-                    Icon(Icons.Default.SkipNext, "Próxima música", tint = c.text)
-                }
+                Spacer(Modifier.width(8.dp))
+                GlassIconButton(
+                    onClick = { controller?.seekToNext() }, icon = Icons.Default.SkipNext,
+                    contentDescription = "Próxima música", size = 56.dp, iconSize = 28.dp
+                )
+                Spacer(Modifier.width(2.dp))
             } else {
                 Spacer(Modifier.width(8.dp))
             }
@@ -123,7 +126,7 @@ internal fun MiniPlayer(
             val dur = (if (ps.durationMs > 0L) ps.durationMs else track.duration).coerceAtLeast(1L)
             LinearProgressIndicator(
                 progress = { (ps.positionMs.toFloat() / dur).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 8.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 26.dp).padding(bottom = 7.dp)
                     .height(3.dp).clip(CircleShape),
                 color = c.accent,
                 trackColor = c.text.copy(alpha = 0.14f),

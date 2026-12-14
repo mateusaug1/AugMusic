@@ -36,6 +36,15 @@ internal class UserData(context: Context) {
         get() = prefs.getBoolean(KEY_ASKED_NOTIFICATIONS, false)
         set(value) { prefs.edit().putBoolean(KEY_ASKED_NOTIFICATIONS, value).apply() }
 
+    // ---------- foto de perfil (V22) ----------
+    var profilePhoto: String?
+        get() = prefs.getString("profile_photo_uri", null)?.takeIf { it.isNotBlank() }
+        set(value) {
+            val e = prefs.edit()
+            if (value.isNullOrBlank()) e.remove("profile_photo_uri") else e.putString("profile_photo_uri", value)
+            e.apply()
+        }
+
     // ---------- favoritos ----------
     fun loadFavorites(): Set<Long> =
         (prefs.getStringSet(KEY_FAVORITES, emptySet()) ?: emptySet())

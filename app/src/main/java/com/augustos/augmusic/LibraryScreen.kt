@@ -180,13 +180,17 @@ internal fun LibraryScreen(
                 GlassIconButton(onClick = { nav.back() }, icon = Icons.Default.ArrowBack, contentDescription = "Voltar", tint = c.accentFg)
                 Spacer(Modifier.width(10.dp))
             }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    nav.collectionLabel ?: curPlaylist ?: "Biblioteca",
-                    color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                if (!inDetail) Text("${data.tracks.size} músicas", color = c.muted, fontSize = 13.sp)
+            if (inDetail) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        nav.collectionLabel ?: curPlaylist ?: "Biblioteca",
+                        color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                // o título "Biblioteca" já aparece na barra superior (V22)
+                Text("${data.tracks.size} músicas", color = c.muted, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 6.dp))
             }
             if (vm.isLoading) {
                 CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
