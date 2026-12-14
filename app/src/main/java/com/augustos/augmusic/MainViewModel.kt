@@ -78,7 +78,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) { playStore.clear() }
     }
 
-    fun setProfilePhoto(uri: String?) {
+    fun updateProfilePhoto(uri: String?) {
         store.profilePhoto = uri
         profilePhoto = uri
     }
