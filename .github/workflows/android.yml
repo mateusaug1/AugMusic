@@ -3,10 +3,12 @@ name: Build WMusic V22
 on:
   push:
     branches: [main, master]
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -20,7 +22,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Configurar Android SDK 35
         run: |
@@ -38,12 +40,45 @@ jobs:
       - name: Permissão do Gradle Wrapper
         run: chmod +x gradlew
 
-      - name: Compilar WMusic V22
-        run: ./gradlew assembleDebug
+      - name: Preparar chave de assinatura
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Secret KEYSTORE_BASE64 não configurado"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wmusic-release.jks"
 
-      - name: Disponibilizar APK
+      - name: Compilar Debug e Release
+        run: ./gradlew assembleDebug assembleRelease
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/wmusic-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Disponibilizar APK Debug
         uses: actions/upload-artifact@v4
         with:
-          name: WMusic-V22.0-APK
+          name: WMusic-V22.0-Debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Disponibilizar APK Release
+        uses: actions/upload-artifact@v4
+        with:
+          name: WMusic-V22.0-Release
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Publicar versão oficial
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: WMusic V22.0.0
+          generate_release_notes: true
+          files: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/apk/debug/app-debug.apk
