@@ -4,6 +4,28 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseStoreFilePath = System.getenv("KEYSTORE_PATH")
+val releaseStorePassword = System.getenv("KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("KEY_ALIAS")
+val releaseKeyPassword = System.getenv("KEY_PASSWORD")
+
+val releaseSigningValues = listOf(
+    releaseStoreFilePath,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+)
+
+val releaseSigningConfigured = releaseSigningValues.all {
+    !it.isNullOrBlank()
+}
+
+if (releaseSigningValues.any { !it.isNullOrBlank() } &&
+    !releaseSigningConfigured
+) {
+    throw GradleException("Configuração de assinatura Release incompleta")
+}
+
 android {
     namespace = "com.augustos.augmusic"
     compileSdk = 35
@@ -18,8 +40,22 @@ android {
         buildConfigField("String", "BUILD_DATE", "\"2026-12-14\"")
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseSigningConfigured) {
+                storeFile = file(releaseStoreFilePath!!)
+                storePassword = releaseStorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseSigningConfigured) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
