@@ -27,10 +27,6 @@ jobs:
       - name: Configurar Android SDK 35
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Erro: sdkmanager não encontrado"
-            exit 1
-          fi
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
@@ -39,6 +35,16 @@ jobs:
 
       - name: Permissão do Gradle Wrapper
         run: chmod +x gradlew
+
+      - name: Compilar APK Debug
+        run: ./gradlew assembleDebug
+
+      - name: Disponibilizar APK Debug
+        uses: actions/upload-artifact@v4
+        with:
+          name: WMusic-V22.0-Debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
 
       - name: Preparar chave de assinatura
         if: startsWith(github.ref, 'refs/tags/')
@@ -50,23 +56,19 @@ jobs:
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wmusic-release.jks"
+          test -s "$RUNNER_TEMP/wmusic-release.jks"
 
-      - name: Compilar Debug e Release
-        run: ./gradlew assembleDebug assembleRelease
+      - name: Compilar APK Release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: ./gradlew assembleRelease
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/wmusic-release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
-      - name: Disponibilizar APK Debug
-        uses: actions/upload-artifact@v4
-        with:
-          name: WMusic-V22.0-Debug
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
       - name: Disponibilizar APK Release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v4
         with:
           name: WMusic-V22.0-Release
