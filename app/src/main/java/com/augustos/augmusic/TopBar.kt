@@ -116,7 +116,9 @@ internal fun AppTopBar(
     title: String?,
     photoUri: String?,
     onSearch: () -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit,
+    online: Boolean = false,
+    onModeClick: (() -> Unit)? = null
 ) {
     val c = WC
     val shape = RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp)
@@ -130,19 +132,28 @@ internal fun AppTopBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (title == null) {
-                WaveLogo()
-                Spacer(Modifier.width(14.dp))
-                Text("WMusic", color = c.text, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+                Row(
+                    Modifier.clip(RoundedCornerShape(24.dp))
+                        .then(if (onModeClick != null) Modifier.clickable(onClick = onModeClick) else Modifier)
+                        .padding(vertical = 2.dp, horizontal = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MorphLogo(online, 38.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("WMusic", color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, maxLines = 1)
+                    Spacer(Modifier.width(7.dp))
+                    ModePill(online)
+                }
             } else {
                 Text(title, color = c.text, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
             }
             Spacer(Modifier.weight(1f))
             GlassIconButton(
                 onClick = onSearch, icon = Icons.Default.Search, contentDescription = "Pesquisar",
-                size = 50.dp, iconSize = 26.dp
+                size = 46.dp, iconSize = 24.dp
             )
-            Spacer(Modifier.width(12.dp))
-            ProfileAvatar(photoUri, 50.dp, onProfile)
+            Spacer(Modifier.width(10.dp))
+            ProfileAvatar(photoUri, 46.dp, onProfile)
         }
     }
 }

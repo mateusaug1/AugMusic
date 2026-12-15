@@ -1,5 +1,22 @@
 # WMusic — Changelog
 
+## V55.0.0 (versionCode 550) — modo Local / Online
+
+> Não compilado no ambiente de desenvolvimento (sem Android SDK). Compile e teste no aparelho.
+
+- **Botão de modo no logo:** toque no logo do WMusic (na barra superior) e escolha **Local** (músicas do aparelho) ou **Online**.
+  O logo muda de modo com animação: as barras de onda viram barras de sinal, o logo gira uma volta, ganha a cor de destaque e um anel que gira.
+  Um selo LOCAL / ONLINE aparece ao lado.
+- **Provedor online:** Spotify (com login) ou YouTube Music (sem login).
+  - **Spotify:** login oficial (OAuth 2.0 com PKCE) no navegador, retorno por `wmusic://spotify-callback`. Mostra Curtidas, Playlists e busca.
+    Você cria um app gratuito em developer.spotify.com, cadastra o Redirect URI e cola o Client ID no app (o WMusic nunca vê a senha).
+    Usa os caminhos atuais da API (`/playlists/{id}/items`, busca com no máximo 10 resultados por página).
+  - **YouTube Music:** busca de músicas pela YouTube Data API v3 oficial (chave de API gratuita do usuário).
+- Tocar numa faixa online abre o **app oficial** (Spotify ou YouTube Music) por link; o navegador é o plano B.
+- As chaves e tokens ficam num arquivo próprio (`wmusic_online`), fora do backup.
+- Não foram copiados trechos dos repositórios Orpheon e LastWave-Native: o login do Spotify por cookie/segredos do player web e a extração de áudio
+  do YouTube (BotGuard/PoToken/cifra) contornam proteções desses serviços. Tudo aqui foi escrito do zero sobre APIs documentadas.
+
 ## V25.0 (versionCode 250) — letras no player, velocidade, detalhes e "Abrir com"
 
 > Não compilado no ambiente de desenvolvimento (sem Android SDK). Compile e teste no aparelho.

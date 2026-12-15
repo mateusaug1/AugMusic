@@ -28,6 +28,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- V55: retorno do login oficial do Spotify (OAuth PKCE) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="wmusic" android:host="spotify-callback" />
+            </intent-filter>
+
             <!-- V25: aparece em "Abrir com" quando o usuário toca num arquivo de música em outro app -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -73,6 +73,98 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) { playStore.append(e) }
     }
 
+    // ---- modo online (V55)
+    private val onlineStore = OnlineStore(application)
+    var onlineMode by mutableStateOf(onlineStore.online)
+        private set
+    var onlineProvider by mutableStateOf(onlineStore.provider)
+        private set
+    var spotifyClientId by mutableStateOf(onlineStore.spotifyClientId)
+        private set
+    var youtubeKey by mutableStateOf(onlineStore.youtubeKey)
+        private set
+    var spotifyUser by mutableStateOf(onlineStore.spotifyName)
+        private set
+    var spotifyConnected by mutableStateOf(!onlineStore.spotifyRefresh.isNullOrBlank())
+        private set
+    var onlineMessage by mutableStateOf<String?>(null)
+
+    fun setOnlineMode(on: Boolean) { onlineStore.online = on; onlineMode = on }
+    fun setOnlineProvider(p: String) { onlineStore.provider = p; onlineProvider = p }
+    fun saveSpotifyClientId(id: String) { onlineStore.spotifyClientId = id; spotifyClientId = onlineStore.spotifyClientId }
+    fun saveYoutubeKey(key: String) { onlineStore.youtubeKey = key; youtubeKey = onlineStore.youtubeKey }
+
+    /** Abre o login oficial do Spotify no navegador (PKCE). O retorno chega por wmusic://spotify-callback. */
+    fun startSpotifyLogin(context: android.content.Context): Boolean {
+        val id = onlineStore.spotifyClientId
+        if (id.isBlank()) {
+            onlineMessage = "Informe o Client ID do seu app do Spotify primeiro."
+            return false
+        }
+        val verifier = SpotifyApi.newVerifier()
+        val state = SpotifyApi.newVerifier().take(24)
+        onlineStore.pkceVerifier = verifier
+        onlineStore.pkceState = state
+        val url = SpotifyApi.authorizeUrl(id, SpotifyApi.challenge(verifier), state)
+        val ok = runCatching {
+            context.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
+        if (!ok) onlineMessage = "Não foi possível abrir o navegador para o login."
+        return ok
+    }
+
+    fun handleSpotifyCallback(uri: android.net.Uri) {
+        val error = uri.getQueryParameter("error")
+        val code = uri.getQueryParameter("code")
+        val state = uri.getQueryParameter("state")
+        val verifier = onlineStore.pkceVerifier
+        if (error != null) { onlineMessage = "Login cancelado no Spotify."; return }
+        if (code == null || verifier == null || state != onlineStore.pkceState) {
+            onlineMessage = "Resposta de login inválida. Tente entrar de novo."
+            return
+        }
+        viewModelScope.launch {
+            val r = SpotifyApi.exchange(onlineStore.spotifyClientId, code, verifier)
+            val tokens = r.getOrNull()
+            if (tokens == null) {
+                onlineMessage = r.exceptionOrNull()?.message ?: "Falha ao entrar no Spotify."
+                return@launch
+            }
+            onlineStore.spotifyAccess = tokens.access
+            onlineStore.spotifyRefresh = tokens.refresh
+            onlineStore.spotifyExpires = tokens.expiresAtMs
+            onlineStore.pkceVerifier = null
+            onlineStore.pkceState = null
+            spotifyConnected = true
+            val name = SpotifyApi.displayName(tokens.access)
+            onlineStore.spotifyName = name
+            spotifyUser = name
+            setOnlineProvider("spotify")
+            setOnlineMode(true)
+            onlineMessage = "Conectado ao Spotify${name?.let { " como $it" } ?: ""}."
+        }
+    }
+
+    suspend fun spotifyToken(): String? {
+        val access = onlineStore.spotifyAccess
+        if (access != null && System.currentTimeMillis() < onlineStore.spotifyExpires - 60_000L) return access
+        val refresh = onlineStore.spotifyRefresh ?: return null
+        val t = SpotifyApi.refresh(onlineStore.spotifyClientId, refresh).getOrNull() ?: return null
+        onlineStore.spotifyAccess = t.access
+        onlineStore.spotifyRefresh = t.refresh
+        onlineStore.spotifyExpires = t.expiresAtMs
+        return t.access
+    }
+
+    fun spotifyLogout() {
+        onlineStore.clearSpotify()
+        spotifyConnected = false
+        spotifyUser = null
+    }
+
     fun clearStats() {
         playEvents = emptyList()
         viewModelScope.launch(Dispatchers.IO) { playStore.clear() }
@@ -302,7 +394,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         @Suppress("DEPRECATION")
         app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
     } catch (_: Exception) {
-        "25.0.0"
+        "55.0.0"
     }
 
     suspend fun exportBackup(uri: Uri, sections: BackupSections): Result<Unit> {

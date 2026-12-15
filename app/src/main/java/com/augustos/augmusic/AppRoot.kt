@@ -109,6 +109,7 @@ internal fun AugMusicApp(
     var showSpeed by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
     var showQuick by remember { mutableStateOf(false) }
+    var showMode by remember { mutableStateOf(false) }
     var showSignal by remember { mutableStateOf(false) }
     var showWrapped by remember { mutableStateOf(false) }
     var radioPool by remember { mutableStateOf<List<AudioTrack>?>(null) }
@@ -456,7 +457,7 @@ internal fun AugMusicApp(
     // Enquanto há painel/diálogo aberto o app atrás é desfocado (Android 12+), como nos sheets do iOS 26.
     val anyModal = menuTrack != null || detailsTrack != null || editingTrack != null || deleteCandidate != null ||
         playlistToDelete != null || showCreatePlaylist || showAddToPlaylist || showSort || showQueue ||
-        showLyricsOptions || showLyricsProvider || showTimer || showSpeed || showEqualizer || showQuick || showSignal
+        showLyricsOptions || showLyricsProvider || showTimer || showSpeed || showEqualizer || showQuick || showSignal || showMode
     val modalBlur by animateDpAsState(
         targetValue = if (anyModal && GLASS_BLUR_SUPPORTED) 16.dp else 0.dp,
         animationSpec = tween(280), label = "modalBlur"
@@ -482,7 +483,9 @@ internal fun AugMusicApp(
                             title = topTitle,
                             photoUri = vm.profilePhoto,
                             onSearch = { nav.openSearch() },
-                            onProfile = { showQuick = true }
+                            onProfile = { showQuick = true },
+                            online = vm.onlineMode,
+                            onModeClick = { showMode = true }
                         )
                     }
                     // Conteúdo das telas: é a "fonte" do blur das barras, e rola POR BAIXO delas.
@@ -515,7 +518,9 @@ internal fun AugMusicApp(
                                     onOpenEqualizer = { showEqualizer = true },
                                     onOpenSignal = { showSignal = true }
                                 )
-                                else -> HomeScreen(
+                                else -> if (vm.onlineMode) {
+                                    OnlineHome(vm = vm, onChangeMode = { showMode = true })
+                                } else HomeScreen(
                                     data = data, vm = vm, nav = nav, ps = ps, current = currentTrack, actions = actions,
                                     hasPermission = hasPermission, onRequestPermission = requestPermission,
                                     playCounts = playCounts
@@ -870,6 +875,8 @@ internal fun AugMusicApp(
         currentTrack?.let { cur -> SignalPathSheet(track = cur, ps = ps, onDismiss = { showSignal = false }) }
     }
     if (showQueue) QueueSheet(ps = ps, controller = controller, onDismiss = { showQueue = false })
+
+    if (showMode) ModeSheet(vm = vm, onDismiss = { showMode = false })
 
     if (showQuick) {
         QuickActionsSheet(
