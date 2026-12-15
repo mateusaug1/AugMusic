@@ -10,3 +10,24 @@ WMusic-V7-completo.zip
 *.bak
 *.backup*
 *.jks
+
+# Chaves e arquivos de assinatura
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.csr
+*.pem
+*.key
+*.cer
+
+# Arquivos com senhas e chaves codificadas
+KEYSTORE_BASE64.txt
+*secret*.txt
+*password*.txt
+*.env
+.env
+.env.*
+
+# Arquivos temporários de assinatura
+wmusic-test.*
