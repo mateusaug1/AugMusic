@@ -31,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import kotlinx.coroutines.delay
 import java.util.Calendar
+import kotlin.math.abs
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -78,7 +79,12 @@ private val NAV_ITEMS = listOf(
 )
 
 @Composable
-internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
+internal fun AugMusicApp(
+    controller: MediaController?,
+    vm: MainViewModel,
+    openUri: android.net.Uri? = null,
+    onOpenUriHandled: () -> Unit = {}
+) {
     val context = LocalContext.current
     val c = WC
     val settings = vm.settings
@@ -110,7 +116,13 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
     var lastTab by remember { mutableStateOf("home") }
     var currentTrack by remember { mutableStateOf<AudioTrack?>(null) }
     var lyricsText by remember { mutableStateOf<String?>(null) }
+    var lyricsLines by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
     var lyricsLoading by remember { mutableStateOf(false) }
+    var lyricsHunting by remember { mutableStateOf(false) }
+    var lyricsNotFound by remember { mutableStateOf(false) }
+    var showLyricsOptions by remember { mutableStateOf(false) }
+    var showLyricsProvider by remember { mutableStateOf(false) }
+    val lyricsMisses = remember { mutableSetOf<Long>() }
 
     val sleepState by SleepTimer.state.collectAsStateWithLifecycle()
 
@@ -244,12 +256,42 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
     }
 
     // ---------------- letras
-    LaunchedEffect(showLyrics, currentTrack?.id, vm.lyricsVersion) {
+    LaunchedEffect(showLyrics, currentTrack?.id, vm.lyricsVersion, settings.lyricsEnabled) {
         val track = currentTrack
-        if (showLyrics && track != null) {
+        lyricsText = null
+        lyricsLines = emptyList()
+        lyricsNotFound = false
+        if (showLyrics && track != null && settings.lyricsEnabled) {
             lyricsLoading = true
-            lyricsText = vm.loadLyrics(track)
-            lyricsLoading = false
+            try {
+                lyricsLines = vm.loadLyricLines(track)
+                lyricsText = vm.loadLyrics(track)
+            } finally {
+                lyricsLoading = false
+            }
+            if (lyricsText == null && lyricsLines.isEmpty()) {
+                if (settings.lyricsOnlineSearch && settings.lyricsAutoSearch && track.id !in lyricsMisses) {
+                    lyricsHunting = true
+                    try {
+                        val result = LrcLib.search(track)
+                        val secs = (track.duration / 1000L).toInt()
+                        val best = result.getOrNull()
+                            ?.filter { it.durationSec <= 0 || secs <= 0 || abs(it.durationSec - secs) <= 4 }
+                            ?.sortedWith(compareByDescending<LyricsCandidate> { it.synced != null }.thenBy { abs(it.durationSec - secs) })
+                            ?.firstOrNull()
+                        if (best != null) {
+                            vm.saveLyrics(track, best.plain, best.synced)   // lyricsVersion++ recarrega
+                        } else {
+                            lyricsMisses.add(track.id)
+                            lyricsNotFound = true
+                        }
+                    } finally {
+                        lyricsHunting = false
+                    }
+                } else {
+                    lyricsNotFound = true
+                }
+            }
         }
     }
     val lyricsPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -345,6 +387,38 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
         radioPool = pool
     }
 
+    fun playExternal(uri: android.net.Uri) {
+        val player = controller ?: return
+        val name = displayNameOf(context, uri) ?: "Áudio"
+        val item = androidx.media3.common.MediaItem.Builder()
+            .setUri(uri)
+            .setMediaMetadata(
+                androidx.media3.common.MediaMetadata.Builder()
+                    .setTitle(name.substringBeforeLast('.'))
+                    .setArtist("Arquivo externo")
+                    .build()
+            )
+            .build()
+        radioPool = null
+        player.shuffleModeEnabled = false
+        player.setMediaItem(item)
+        player.prepare()
+        player.play()
+        playSource = "Arquivo externo"
+        context.toast("Tocando um arquivo fora da biblioteca")
+    }
+
+    // "Abrir com WMusic": toca o arquivo escolhido em outro app e abre o player
+    LaunchedEffect(openUri, controller, data, vm.isLoading) {
+        val uri = openUri ?: return@LaunchedEffect
+        if (controller == null) return@LaunchedEffect
+        if (hasPermission && data.tracks.isEmpty() && vm.isLoading) return@LaunchedEffect // espera a biblioteca
+        val match = findLibraryTrack(context, uri, data)
+        if (match != null) playTrack(match, data.sorted.ifEmpty { listOf(match) }) else playExternal(uri)
+        showFull = true
+        onOpenUriHandled()
+    }
+
     fun handleGesture(action: GestureAction) {
         when (action) {
             GestureAction.NONE -> Unit
@@ -382,7 +456,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
     // Enquanto há painel/diálogo aberto o app atrás é desfocado (Android 12+), como nos sheets do iOS 26.
     val anyModal = menuTrack != null || detailsTrack != null || editingTrack != null || deleteCandidate != null ||
         playlistToDelete != null || showCreatePlaylist || showAddToPlaylist || showSort || showQueue ||
-        showLyrics || showTimer || showSpeed || showEqualizer || showQuick || showSignal
+        showLyricsOptions || showLyricsProvider || showTimer || showSpeed || showEqualizer || showQuick || showSignal
     val modalBlur by animateDpAsState(
         targetValue = if (anyModal && GLASS_BLUR_SUPPORTED) 16.dp else 0.dp,
         animationSpec = tween(280), label = "modalBlur"
@@ -507,7 +581,15 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
                         sourceLabel = playSource,
                         onClose = { showFull = false },
                         onFavorite = { vm.toggleFavorite(full.id) },
-                        onLyrics = { showLyrics = true },
+                        lyricsOpen = showLyrics,
+                        lyricsUi = LyricsUi(
+                            plain = lyricsText, lines = lyricsLines, loading = lyricsLoading,
+                            hunting = lyricsHunting, notFound = lyricsNotFound
+                        ),
+                        onToggleLyrics = { showLyrics = !showLyrics },
+                        onLyricsOptions = { showLyricsOptions = true },
+                        onLyricsProvider = { showLyricsProvider = true },
+                        onEnableLyrics = { vm.updateSettings { it.copy(lyricsEnabled = true) } },
                         onTimer = { showTimer = true },
                         onSpeed = { showSpeed = true },
                         onQueue = { showQueue = true },
@@ -521,7 +603,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
                                 PlayerMenuAction.PLAYLIST -> { pendingPlaylistTrack = full; showAddToPlaylist = true }
                                 PlayerMenuAction.RINGTONE -> setAsRingtone(context, full)
                                 PlayerMenuAction.LOCATE -> openFileLocation(context, full)
-                                PlayerMenuAction.LYRICS -> showLyrics = true
+                                PlayerMenuAction.LYRICS -> { showLyrics = true }
                                 PlayerMenuAction.SETTINGS -> { showFull = false; nav.openSettings("player") }
                             }
                         },
@@ -613,7 +695,17 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
         )
     }
 
-    detailsTrack?.let { DetailsDialog(it) { detailsTrack = null } }
+    detailsTrack?.let { t ->
+        FileDetailsSheet(
+            track = t, ps = ps,
+            playCount = playCounts[t.id] ?: 0,
+            lastPlayedMs = vm.playEvents.lastOrNull { it.id == t.id }?.ts,
+            isFavorite = t.id in vm.favorites,
+            playlists = vm.playlists.filterValues { ids -> t.id in ids }.keys.toList(),
+            hasLyrics = vm.hasSavedLyrics(t.id),
+            onDismiss = { detailsTrack = null }
+        )
+    }
 
     editingTrack?.let { track ->
         EditTrackDialog(
@@ -709,7 +801,30 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
         )
     }
 
-    if (showLyrics) {
+    if (showLyricsOptions) {
+        LyricsOptionsSheet(
+            settings = settings,
+            hasLyrics = lyricsText != null || lyricsLines.isNotEmpty(),
+            onUpdate = { f -> vm.updateSettings(f) },
+            onProvider = { showLyricsOptions = false; showLyricsProvider = true },
+            onShare = {
+                val t = currentTrack
+                val body = lyricsText ?: lyricsLines.joinToString("\n") { it.text }
+                if (t != null && body.isNotBlank()) {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "${t.title} — ${t.artist}")
+                        putExtra(Intent.EXTRA_TEXT, "${t.title} — ${t.artist}\n\n$body")
+                    }
+                    runCatching { context.startActivity(Intent.createChooser(send, "Compartilhar letra").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+            },
+            onHide = { showLyricsOptions = false; showLyrics = false },
+            onDismiss = { showLyricsOptions = false }
+        )
+    }
+
+    if (showLyricsProvider) {
         currentTrack?.let { track ->
             LyricsSheet(
                 track = track,
@@ -723,15 +838,19 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
                 onPickFile = { lyricsPicker.launch(arrayOf("*/*")) },
                 onClearPickedFile = { vm.setLyricsUri(track.id, null) },
                 onEnable = { vm.updateSettings { it.copy(lyricsEnabled = true) } },
-                onDismiss = { showLyrics = false }
+                onDismiss = { showLyricsProvider = false }
             )
         }
     }
 
     if (showSpeed) {
-        SpeedDialog(
-            current = ps.speed,
-            onPick = { speed -> controller?.setPlaybackSpeed(speed); showSpeed = false },
+        SpeedSheet(
+            speed = ps.speed,
+            pitch = controller?.playbackParameters?.pitch ?: 1f,
+            trackDurationMs = currentTrack?.duration ?: 0L,
+            onChange = { sp, keep ->
+                controller?.setPlaybackParameters(androidx.media3.common.PlaybackParameters(sp, if (keep) 1f else sp))
+            },
             onDismiss = { showSpeed = false }
         )
     }

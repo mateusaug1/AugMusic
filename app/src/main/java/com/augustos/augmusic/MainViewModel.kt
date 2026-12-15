@@ -277,6 +277,8 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
 
     suspend fun loadLyrics(track: AudioTrack): String? = LyricsLoader.load(app, store, track)
 
+    suspend fun loadLyricLines(track: AudioTrack): List<LyricLine> = LyricsLoader.loadLines(app, store, track)
+
     suspend fun saveLyrics(track: AudioTrack, plain: String, synced: String? = null) {
         withContext(Dispatchers.IO) { LyricsStorage.save(app, track.id, plain.trim(), synced) }
         lyricsVersion++
@@ -300,7 +302,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         @Suppress("DEPRECATION")
         app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
     } catch (_: Exception) {
-        "22.2.0"
+        "25.0.0"
     }
 
     suspend fun exportBackup(uri: Uri, sections: BackupSections): Result<Unit> {

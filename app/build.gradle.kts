@@ -9,22 +9,12 @@ val releaseStorePassword = System.getenv("KEYSTORE_PASSWORD")
 val releaseKeyAlias = System.getenv("KEY_ALIAS")
 val releaseKeyPassword = System.getenv("KEY_PASSWORD")
 
-val releaseSigningValues = listOf(
+val releaseSigningConfigured = listOf(
     releaseStoreFilePath,
     releaseStorePassword,
     releaseKeyAlias,
     releaseKeyPassword
-)
-
-val releaseSigningConfigured = releaseSigningValues.all {
-    !it.isNullOrBlank()
-}
-
-if (releaseSigningValues.any { !it.isNullOrBlank() } &&
-    !releaseSigningConfigured
-) {
-    throw GradleException("Configuração de assinatura Release incompleta")
-}
+).all { !it.isNullOrBlank() }
 
 android {
     namespace = "com.augustos.augmusic"
@@ -34,10 +24,10 @@ android {
         applicationId = "com.augustos.augmusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 222
-        versionName = "22.2.0"
+        versionCode = 250
+        versionName = "25.0.0"
         // Metadado de compilação exibido em Configurações › Sobre.
-        buildConfigField("String", "BUILD_DATE", "\"2026-12-14\"")
+        buildConfigField("String", "BUILD_DATE", "\"2026-12-15\"")
     }
 
     signingConfigs {

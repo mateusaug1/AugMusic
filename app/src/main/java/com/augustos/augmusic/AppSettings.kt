@@ -79,6 +79,10 @@ internal data class AppSettings(
     val lyricsEnabled: Boolean = true,
     val lyricsOnlineSearch: Boolean = true,
     val lyricsTextSize: Int = 18,
+    val lyricsAlign: String = "auto",
+    val lyricsStyle: String = "wave",
+    val lyricsOffsetMs: Int = 0,
+    val lyricsAutoSearch: Boolean = true,
     // biblioteca
     val libraryMode: LibraryMode = LibraryMode.BLACKLIST,
     val whitelist: List<String> = emptyList(),
@@ -123,7 +127,10 @@ internal data class AppSettings(
 
     fun withDefaultLyrics(): AppSettings {
         val d = AppSettings()
-        return copy(lyricsEnabled = d.lyricsEnabled, lyricsOnlineSearch = d.lyricsOnlineSearch, lyricsTextSize = d.lyricsTextSize)
+        return copy(
+            lyricsEnabled = d.lyricsEnabled, lyricsOnlineSearch = d.lyricsOnlineSearch, lyricsTextSize = d.lyricsTextSize,
+            lyricsAlign = d.lyricsAlign, lyricsStyle = d.lyricsStyle, lyricsOffsetMs = d.lyricsOffsetMs, lyricsAutoSearch = d.lyricsAutoSearch
+        )
     }
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -141,6 +148,8 @@ internal data class AppSettings(
         put("miniShowProgress", miniShowProgress); put("miniTap", miniTap.name)
         put("lyricsEnabled", lyricsEnabled); put("lyricsOnlineSearch", lyricsOnlineSearch)
         put("lyricsTextSize", lyricsTextSize)
+        put("lyricsAlign", lyricsAlign); put("lyricsStyle", lyricsStyle)
+        put("lyricsOffsetMs", lyricsOffsetMs); put("lyricsAutoSearch", lyricsAutoSearch)
         put("libraryMode", libraryMode.name)
         put("whitelist", JSONArray(whitelist)); put("blacklist", JSONArray(blacklist))
         put("gestures", JSONObject().apply {
@@ -184,6 +193,10 @@ internal data class AppSettings(
                 lyricsEnabled = o.optBoolean("lyricsEnabled", d.lyricsEnabled),
                 lyricsOnlineSearch = o.optBoolean("lyricsOnlineSearch", d.lyricsOnlineSearch),
                 lyricsTextSize = o.optInt("lyricsTextSize", d.lyricsTextSize).coerceIn(12, 30),
+                lyricsAlign = o.optString("lyricsAlign", d.lyricsAlign).takeIf { it == "auto" || it == "center" } ?: d.lyricsAlign,
+                lyricsStyle = o.optString("lyricsStyle", d.lyricsStyle).takeIf { it in listOf("wave", "focus", "simple") } ?: d.lyricsStyle,
+                lyricsOffsetMs = o.optInt("lyricsOffsetMs", d.lyricsOffsetMs).coerceIn(-5000, 5000),
+                lyricsAutoSearch = o.optBoolean("lyricsAutoSearch", d.lyricsAutoSearch),
                 libraryMode = o.enumOr("libraryMode", d.libraryMode),
                 whitelist = o.strings("whitelist"),
                 blacklist = o.strings("blacklist"),

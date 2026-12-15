@@ -6,6 +6,12 @@ import android.os.Build
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.ui.draw.blur
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FormatQuote
@@ -380,7 +386,12 @@ internal fun FullPlayer(
     sourceLabel: String,
     onClose: () -> Unit,
     onFavorite: () -> Unit,
-    onLyrics: () -> Unit,
+    lyricsOpen: Boolean,
+    lyricsUi: LyricsUi,
+    onToggleLyrics: () -> Unit,
+    onLyricsOptions: () -> Unit,
+    onLyricsProvider: () -> Unit,
+    onEnableLyrics: () -> Unit,
     onTimer: () -> Unit,
     onSpeed: () -> Unit,
     onQueue: () -> Unit,
@@ -393,12 +404,17 @@ internal fun FullPlayer(
     val darkColors = remember(outer.accent, outer.useGradients) { buildColors(true, outer.accent, outer.useGradients) }
     CompositionLocalProvider(LocalWColors provides darkColors) {
         FullPlayerBody(
-            track, ps, controller, settings, isFavorite, sleepActive, sourceLabel, onClose, onFavorite,
-            onLyrics, onTimer, onSpeed, onQueue, onEqualizer, onMenuAction, onGesture
+            track = track, ps = ps, controller = controller, settings = settings, isFavorite = isFavorite,
+            sleepActive = sleepActive, sourceLabel = sourceLabel, onClose = onClose, onFavorite = onFavorite,
+            lyricsOpen = lyricsOpen, lyricsUi = lyricsUi, onToggleLyrics = onToggleLyrics,
+            onLyricsOptions = onLyricsOptions, onLyricsProvider = onLyricsProvider, onEnableLyrics = onEnableLyrics,
+            onTimer = onTimer, onSpeed = onSpeed, onQueue = onQueue, onEqualizer = onEqualizer,
+            onMenuAction = onMenuAction, onGesture = onGesture
         )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FullPlayerBody(
     track: AudioTrack,
@@ -410,7 +426,12 @@ private fun FullPlayerBody(
     sourceLabel: String,
     onClose: () -> Unit,
     onFavorite: () -> Unit,
-    onLyrics: () -> Unit,
+    lyricsOpen: Boolean,
+    lyricsUi: LyricsUi,
+    onToggleLyrics: () -> Unit,
+    onLyricsOptions: () -> Unit,
+    onLyricsProvider: () -> Unit,
+    onEnableLyrics: () -> Unit,
     onTimer: () -> Unit,
     onSpeed: () -> Unit,
     onQueue: () -> Unit,
@@ -420,7 +441,15 @@ private fun FullPlayerBody(
 ) {
     val c = WC
     val context = LocalContext.current
-    BackHandler(onBack = onClose)
+    var lyricsFull by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(lyricsOpen) { if (!lyricsOpen) lyricsFull = false }
+    BackHandler(onBack = {
+        when {
+            lyricsFull -> lyricsFull = false
+            lyricsOpen -> onToggleLyrics()
+            else -> onClose()
+        }
+    })
     var menuOpen by remember { mutableStateOf(false) }
     var isSeeking by remember { mutableStateOf(false) }
     var seekValue by remember { mutableFloatStateOf(0f) }
@@ -428,6 +457,13 @@ private fun FullPlayerBody(
     val gestures = rememberCoverGestures(settings, onGesture)
     val scale = settings.controlsScalePct / 100f
     val shownPos = if (isSeeking) seekValue.toLong() else ps.positionMs
+    val artBlur by animateDpAsState(if (lyricsOpen && lyricsUi.hasAny) 26.dp else 0.dp, tween(380), label = "artBlur")
+    val dimTarget = when {
+        !lyricsOpen -> 0f
+        lyricsUi.hasAny -> 0.5f
+        else -> 0.9f
+    }
+    val lyricDim by animateFloatAsState(dimTarget, tween(380), label = "lyricDim")
 
     Box(Modifier.fillMaxSize()) {
         PlayerBackdrop(track, settings)
@@ -446,15 +482,18 @@ private fun FullPlayerBody(
                     }
                     .then(gestures)
             ) {
-                if (settings.coverAnimation) {
-                    AnimatedContent(
-                        targetState = track,
-                        transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(450)) },
-                        label = "coverSwap"
-                    ) { t -> FullBleedArt(t) }
-                } else {
-                    FullBleedArt(track)
+                Box(Modifier.fillMaxSize().then(if (artBlur > 0.dp) Modifier.blur(artBlur) else Modifier)) {
+                    if (settings.coverAnimation) {
+                        AnimatedContent(
+                            targetState = track,
+                            transitionSpec = { fadeIn(tween(450)) togetherWith fadeOut(tween(450)) },
+                            label = "coverSwap"
+                        ) { t -> FullBleedArt(t) }
+                    } else {
+                        FullBleedArt(track)
+                    }
                 }
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = lyricDim)))
             }
             Box(
                 Modifier.fillMaxWidth().height(170.dp)
@@ -464,6 +503,26 @@ private fun FullPlayerBody(
 
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val compact = maxHeight < 640.dp || LocalDensity.current.fontScale > 1.15f
+            val panelBottom by animateDpAsState(if (lyricsFull) 20.dp else maxHeight * 0.36f, tween(320), label = "lyricsBottom")
+            androidx.compose.animation.AnimatedVisibility(
+                visible = lyricsOpen,
+                enter = fadeIn(tween(320)), exit = fadeOut(tween(220))
+            ) {
+                LyricsPanel(
+                    track = track, ui = lyricsUi, settings = settings, positionMs = ps.positionMs,
+                    onSeek = { ms -> controller?.seekTo(ms); ps.positionMs = ms },
+                    onProvider = onLyricsProvider, onEnable = onEnableLyrics,
+                    modifier = Modifier.fillMaxSize().padding(top = 92.dp, bottom = panelBottom)
+                )
+            }
+            if (lyricsFull) {
+                Box(Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 14.dp)) {
+                    GlassIconButton(
+                        onClick = { lyricsFull = false }, icon = Icons.Default.FullscreenExit,
+                        contentDescription = "Sair da tela cheia", size = 58.dp, iconSize = 28.dp
+                    )
+                }
+            }
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 22.dp)
                     .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier),
@@ -512,6 +571,7 @@ private fun FullPlayerBody(
                                     onClick = { menuOpen = false; onClick() }
                                 )
                             }
+                            item(if (isFavorite) "Remover dos favoritos" else "Favoritar", if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder) { onFavorite() }
                             item("Fila de reprodução", Icons.Default.QueueMusic) { onQueue() }
                             item("Equalizador", Icons.Default.Equalizer) { onEqualizer() }
                             item(if (sleepActive) "Temporizador (ativo)" else "Temporizador", Icons.Default.Timer) { onTimer() }
@@ -529,6 +589,9 @@ private fun FullPlayerBody(
                     }
                 }
 
+                if (lyricsFull) {
+                    Spacer(Modifier.weight(1f))
+                } else {
                 if (compact) Spacer(Modifier.height(250.dp)) else Spacer(Modifier.weight(1f))
 
                 // ---- título, artista, favorito e letras
@@ -536,12 +599,14 @@ private fun FullPlayerBody(
                     Column(Modifier.weight(1f)) {
                         Text(
                             track.title, color = c.text, fontSize = 34.sp, fontWeight = FontWeight.Bold,
-                            lineHeight = 38.sp, letterSpacing = (-0.8).sp, maxLines = 2, overflow = TextOverflow.Ellipsis
+                            lineHeight = 38.sp, letterSpacing = (-0.8).sp, maxLines = 1, softWrap = false,
+                            overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee()
                         )
                         if (settings.showArtist) {
                             Text(
                                 track.artist, color = c.text.copy(alpha = 0.62f), fontSize = 24.sp,
-                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                                overflow = TextOverflow.Clip, modifier = Modifier.basicMarquee()
                             )
                         }
                         if (settings.showAlbum && track.album.isNotBlank()) {
@@ -549,18 +614,32 @@ private fun FullPlayerBody(
                         }
                     }
                     Spacer(Modifier.width(10.dp))
-                    GlassIconButton(
-                        onClick = onFavorite,
-                        icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = if (isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
-                        size = 58.dp, iconSize = 28.dp, tint = if (isFavorite) c.accent else c.text
-                    )
-                    if (settings.lyricsEnabled) {
-                        Spacer(Modifier.width(10.dp))
+                    if (lyricsOpen) {
                         GlassIconButton(
-                            onClick = onLyrics, icon = Icons.Default.FormatQuote, contentDescription = "Letras",
+                            onClick = { lyricsFull = !lyricsFull },
+                            icon = if (lyricsFull) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                            contentDescription = if (lyricsFull) "Sair da tela cheia" else "Letras em tela cheia",
                             size = 58.dp, iconSize = 28.dp
                         )
+                        Spacer(Modifier.width(10.dp))
+                        GlassIconButton(
+                            onClick = onLyricsOptions, icon = Icons.Default.MoreVert, contentDescription = "Opções de letras",
+                            size = 58.dp, iconSize = 28.dp
+                        )
+                    } else {
+                        GlassIconButton(
+                            onClick = onFavorite,
+                            icon = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = if (isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
+                            size = 58.dp, iconSize = 28.dp, tint = if (isFavorite) c.accent else c.text
+                        )
+                        if (settings.lyricsEnabled) {
+                            Spacer(Modifier.width(10.dp))
+                            GlassIconButton(
+                                onClick = onToggleLyrics, icon = Icons.Default.FormatQuote, contentDescription = "Letras",
+                                size = 58.dp, iconSize = 28.dp
+                            )
+                        }
                     }
                 }
 
@@ -651,6 +730,7 @@ private fun FullPlayerBody(
                             "Repetir", ps.repeatMode != Player.REPEAT_MODE_OFF, Modifier.weight(1f).height(64.dp)
                         ) { controller?.cycleRepeatMode() }
                     }
+                }
                 }
                 Spacer(Modifier.height(16.dp))
             }

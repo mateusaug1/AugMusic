@@ -1,5 +1,24 @@
 # WMusic — Changelog
 
+## V25.0 (versionCode 250) — letras no player, velocidade, detalhes e "Abrir com"
+
+> Não compilado no ambiente de desenvolvimento (sem Android SDK). Compile e teste no aparelho.
+
+- **Letras dentro do player:** o botão de letras troca a capa por uma tela de letras (capa desfocada ao fundo). Letras **sincronizadas (.lrc)** destacam a
+  linha atual em branco e esmaecem as outras; toque numa linha para ir àquele trecho. Letra sem sincronia aparece como texto rolável.
+  Na linha do título, os botões viram **tela cheia** e **⋮ opções de letras**; "voltar" fecha a tela cheia, depois as letras.
+- **Opções de letras (nova):** Provedor (pesquisar online, colar/editar, importar .lrc/.txt), Compartilhar, Tamanho do texto, Alinhamento
+  (Automático/Centralizar), Estilo (Wave · Foco · Simples), Sincronizar deslocamento (±3 s) e Ocultar letras. Tudo também em Configurações > Letras.
+- **Sem letra:** tela com o título, o álbum, a marca WMusic e "Caçando cada palavra…". Com a pesquisa online ligada, o app busca no LRCLIB sozinho
+  (só aceita resultado com duração parecida) e salva a letra; se não achar, oferece pesquisar/colar/importar. Dá para desligar em Letras > "Caçar letra automaticamente".
+- **Velocidade (nova):** painel com valor grande, − / +, slider de 0.25× a 3×, atalhos, nova duração da música e opção **Manter o tom original**.
+- **Detalhes do arquivo (novo):** seções Identificação, Arquivo, Áudio (leitura real do cabeçalho: taxa de bits, amostragem, bit depth), Datas e No WMusic
+  (reproduções, última vez, favorita, playlists, letra salva). Toque num item para copiar; "Copiar tudo".
+- **Abrir com WMusic:** o app aparece na lista "Abrir com" do Android ao tocar num arquivo de áudio (content/file, audio/*). Se o arquivo está na
+  biblioteca, toca com a fila normal; senão toca direto como "Arquivo externo". O player abre em seguida.
+- Título e artista do player rolam (marquee) quando são longos.
+- Fora do escopo (precisam de serviços externos): traduzir e romanizar letras.
+
 ## V22.2 (versionCode 222) — telas antigas refeitas no estilo novo
 
 > Não compilado no ambiente de desenvolvimento (sem Android SDK). Compile e teste no aparelho.

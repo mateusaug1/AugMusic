@@ -30,6 +30,9 @@ internal object LyricsStorage {
     fun read(context: Context, trackId: Long): String? =
         File(dir(context), "$trackId.txt").takeIf { it.isFile }?.readText(Charsets.UTF_8)?.takeIf { it.isNotBlank() }
 
+    fun readSynced(context: Context, trackId: Long): String? =
+        File(dir(context), "$trackId.lrc").takeIf { it.isFile }?.readText(Charsets.UTF_8)?.takeIf { it.isNotBlank() }
+
     fun has(context: Context, trackId: Long): Boolean = File(dir(context), "$trackId.txt").isFile
 
     fun delete(context: Context, trackId: Long) {
@@ -81,6 +84,41 @@ internal object LyricsLoader {
             }
         }
 
+    /** Letra sincronizada (LRC) da faixa, se houver: arquivo salvo, arquivo escolhido ou .lrc ao lado do áudio. */
+    suspend fun loadLines(context: Context, store: UserData, track: AudioTrack): List<LyricLine> =
+        withContext(Dispatchers.IO) {
+            try {
+                LyricsStorage.readSynced(context, track.id)?.let { parseLrc(it) }?.takeIf { it.size >= 2 }?.let { return@withContext it }
+                store.lyricsUri(track.id)?.let { saved ->
+                    readUri(context, Uri.parse(saved))?.let { parseLrc(it) }?.takeIf { it.size >= 2 }?.let { return@withContext it }
+                }
+                val path = track.path ?: return@withContext emptyList()
+                val file = File(path)
+                val lrc = File(file.parentFile ?: return@withContext emptyList(), file.nameWithoutExtension + ".lrc")
+                if (lrc.isFile && lrc.canRead()) parseLrc(readFile(lrc)).takeIf { it.size >= 2 } ?: emptyList() else emptyList()
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+
+    fun parseLrc(raw: String): List<LyricLine> {
+        val out = ArrayList<LyricLine>()
+        val tag = Regex("\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?]")
+        for (line in raw.removePrefix("\uFEFF").lineSequence()) {
+            val matches = tag.findAll(line).toList()
+            if (matches.isEmpty()) continue
+            val text = WORD_TAG.replace(tag.replace(line, ""), "").trim()
+            for (m in matches) {
+                val min = m.groupValues[1].toLong()
+                val sec = m.groupValues[2].toLong()
+                val frac = m.groupValues[3]
+                val ms = when (frac.length) { 0 -> 0L; 1 -> frac.toLong() * 100; 2 -> frac.toLong() * 10; else -> frac.take(3).toLong() }
+                out.add(LyricLine(min * 60_000L + sec * 1000L + ms, text))
+            }
+        }
+        return out.sortedBy { it.timeMs }
+    }
+
     fun clean(raw: String): String? =
         raw.removePrefix("\uFEFF")
             .lineSequence()
@@ -114,6 +152,8 @@ internal object LyricsLoader {
         file.inputStream().use { readLimited(it.bufferedReader(Charsets.UTF_8)) }
 }
 
+internal data class LyricLine(val timeMs: Long, val text: String)
+
 internal data class LyricsCandidate(
     val title: String,
     val artist: String,
@@ -140,7 +180,7 @@ internal object LrcLib {
             try {
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
-                conn.setRequestProperty("User-Agent", "WMusic/22.2 (Android)")
+                conn.setRequestProperty("User-Agent", "WMusic/25.0 (Android)")
                 conn.setRequestProperty("Accept", "application/json")
                 if (conn.responseCode != 200) error("Servidor respondeu ${conn.responseCode}")
                 val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }

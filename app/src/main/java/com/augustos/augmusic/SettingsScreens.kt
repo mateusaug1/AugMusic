@@ -603,8 +603,17 @@ private fun LyricsPage(vm: MainViewModel, onBack: () -> Unit) {
             ToggleRow("Exibir letras", "Mostra o botão de letras no player", s.lyricsEnabled) { on ->
                 vm.updateSettings { it.copy(lyricsEnabled = on) }
             }
-            SliderRow("Tamanho do texto", "${s.lyricsTextSize} sp", s.lyricsTextSize.toFloat(), 12f..30f) { v ->
+            SliderRow("Tamanho do texto", "${s.lyricsTextSize * 100 / 18}%", s.lyricsTextSize.toFloat(), 12f..30f) { v ->
                 vm.updateSettings { it.copy(lyricsTextSize = v.toInt()) }
+            }
+            ChoiceRow("Alinhamento", listOf("auto" to "Automático", "center" to "Centralizar"), s.lyricsAlign) { v ->
+                vm.updateSettings { it.copy(lyricsAlign = v) }
+            }
+            ChoiceRow("Estilo da letra", listOf("wave" to "Wave", "focus" to "Foco", "simple" to "Simples"), s.lyricsStyle) { v ->
+                vm.updateSettings { it.copy(lyricsStyle = v) }
+            }
+            SliderRow("Sincronizar deslocamento", "${s.lyricsOffsetMs} ms", s.lyricsOffsetMs.toFloat(), -3000f..3000f) { v ->
+                vm.updateSettings { it.copy(lyricsOffsetMs = (Math.round(v / 50f) * 50)) }
             }
         }
         Section("Pesquisa") {
@@ -612,7 +621,11 @@ private fun LyricsPage(vm: MainViewModel, onBack: () -> Unit) {
                 "Pesquisa online", "Usa o serviço aberto LRCLIB, só quando você toca em \"Pesquisar online\"",
                 s.lyricsOnlineSearch
             ) { on -> vm.updateSettings { it.copy(lyricsOnlineSearch = on) } }
-            Hint("Abra o player, toque no ícone de letras e escolha: pesquisar online, colar/editar, ou escolher um arquivo .lrc/.txt. A letra fica salva no app e associada à música. Letras sincronizadas são guardadas para uso futuro, mas hoje são exibidas como texto estático.")
+            ToggleRow(
+                "Caçar letra automaticamente", "Ao abrir as letras de uma música sem letra, busca no LRCLIB (envia título, artista e duração)",
+                s.lyricsAutoSearch, enabled = s.lyricsOnlineSearch
+            ) { on -> vm.updateSettings { it.copy(lyricsAutoSearch = on) } }
+            Hint("No player, toque no ícone de letras. Letras sincronizadas (.lrc) acompanham a música; sem sincronia, aparecem como texto. Em ⋮ > Provedor você pesquisa online, cola a letra ou escolhe um arquivo .lrc/.txt.")
         }
         Section("Armazenamento") {
             Hint("$saved ${if (saved == 1) "letra salva" else "letras salvas"} no aparelho.")

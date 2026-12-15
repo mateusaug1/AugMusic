@@ -1,6 +1,8 @@
 package com.augustos.augmusic
 
 import android.content.ComponentName
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -17,12 +19,14 @@ import com.google.common.util.concurrent.ListenableFuture
 class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val controllerState = mutableStateOf<MediaController?>(null)
+    private val openUriState = mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AudioEffects.init(applicationContext)
         connectController()
+        handleViewIntent(intent)
 
         setContent {
             val vm: MainViewModel = viewModel()
@@ -37,9 +41,23 @@ class MainActivity : ComponentActivity() {
                     )
                     onDispose { }
                 }
-                AugMusicApp(controller = controllerState.value, vm = vm)
+                AugMusicApp(
+                    controller = controllerState.value, vm = vm,
+                    openUri = openUriState.value, onOpenUriHandled = { openUriState.value = null }
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleViewIntent(intent)
+    }
+
+    /** "Abrir com WMusic": guarda o arquivo de áudio para o app tocar assim que o player estiver pronto. */
+    private fun handleViewIntent(i: Intent?) {
+        if (i?.action == Intent.ACTION_VIEW) i.data?.let { openUriState.value = it }
     }
 
     override fun onStart() {

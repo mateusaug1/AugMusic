@@ -1,4 +1,4 @@
-name: Build WMusic V22.2
+name: Build WMusic V25.0
 
 on:
   push:
@@ -42,7 +42,7 @@ jobs:
       - name: Disponibilizar APK Debug
         uses: actions/upload-artifact@v4
         with:
-          name: WMusic-V22.2-Debug
+          name: WMusic-V25.0-Debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
@@ -71,7 +71,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v4
         with:
-          name: WMusic-V22.2-Release
+          name: WMusic-V25.0-Release
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
@@ -79,7 +79,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: WMusic V22.2.0
+          name: WMusic V25.0.0
           generate_release_notes: true
           files: |
             app/build/outputs/apk/release/app-release.apk
