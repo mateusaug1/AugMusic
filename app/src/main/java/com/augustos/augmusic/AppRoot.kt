@@ -194,7 +194,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            vm.setProfilePhoto(uri.toString())
+            vm.updateProfilePhoto(uri.toString())
         }
     }
 
@@ -757,7 +757,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
             photoUri = vm.profilePhoto,
             year = remember { Calendar.getInstance().get(Calendar.YEAR) },
             onChangePhoto = { photoPicker.launch(arrayOf("image/*")) },
-            onResetPhoto = { vm.setProfilePhoto(null) },
+            onResetPhoto = { vm.updateProfilePhoto(null) },
             onWrapped = { showQuick = false; showWrapped = true },
             onSettings = { showQuick = false; nav.openSettings(null) },
             onStats = { showQuick = false; nav.openStats() },
