@@ -89,8 +89,8 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         private set
     var onlineMessage by mutableStateOf<String?>(null)
 
-    fun setOnlineMode(on: Boolean) { onlineStore.online = on; onlineMode = on }
-    fun setOnlineProvider(p: String) { onlineStore.provider = p; onlineProvider = p }
+    fun updateOnlineMode(on: Boolean) { onlineStore.online = on; onlineMode = on }
+    fun updateOnlineProvider(p: String) { onlineStore.provider = p; onlineProvider = p }
     fun saveSpotifyClientId(id: String) { onlineStore.spotifyClientId = id; spotifyClientId = onlineStore.spotifyClientId }
     fun saveYoutubeKey(key: String) { onlineStore.youtubeKey = key; youtubeKey = onlineStore.youtubeKey }
 
@@ -142,8 +142,8 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
             val name = SpotifyApi.displayName(tokens.access)
             onlineStore.spotifyName = name
             spotifyUser = name
-            setOnlineProvider("spotify")
-            setOnlineMode(true)
+            updateOnlineProvider("spotify")
+            updateOnlineMode(true)
             onlineMessage = "Conectado ao Spotify${name?.let { " como $it" } ?: ""}."
         }
     }
