@@ -135,7 +135,7 @@ internal class UserData(context: Context) {
         e.apply()
     }
 
-    // ---------- configurações V13 (JSON único; entra no backup) ----------
+    // ---------- configurações (JSON único; entra no backup; a chave "settings_v13" é mantida para não perder as preferências antigas) ----------
     fun loadSettings(): AppSettings =
         prefs.getString("settings_v13", null)
             ?.let { raw -> try { AppSettings.fromJson(org.json.JSONObject(raw)) } catch (_: Exception) { null } }

@@ -35,6 +35,9 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandMore
@@ -99,14 +102,9 @@ import java.util.Locale
 
 @Composable
 private fun PageScaffold(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val c = WC
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 18.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlassIconButton(onClick = onBack, icon = Icons.Default.ArrowBack, contentDescription = "Voltar", tint = c.accentFg)
-            Spacer(Modifier.width(12.dp))
-            Text(title, color = c.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp)
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+        ScreenHeader(title, onBack)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             content()
             Spacer(Modifier.height(24.dp + LocalBottomInset.current))
         }
@@ -118,14 +116,14 @@ private fun Section(title: String?, content: @Composable ColumnScope.() -> Unit)
     val c = WC
     if (title != null) {
         Text(
-            title.uppercase(), color = c.accentFg, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-            letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 6.dp, top = 20.dp, bottom = 8.dp)
+            title, color = c.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(start = 8.dp, top = 22.dp, bottom = 10.dp)
         )
     } else Spacer(Modifier.height(16.dp))
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        contentPadding = PaddingValues(vertical = 6.dp),
+        shape = RoundedCornerShape(32.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
         content = content
     )
 }
@@ -138,8 +136,8 @@ private fun ToggleRow(title: String, subtitle: String? = null, checked: Boolean,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, color = if (enabled) c.text else c.muted, fontWeight = FontWeight.Medium)
-            if (subtitle != null) Text(subtitle, color = c.muted, fontSize = 12.sp)
+            Text(title, color = if (enabled) c.text else c.muted, fontWeight = FontWeight.Medium, fontSize = 17.sp)
+            if (subtitle != null) Text(subtitle, color = c.muted, fontSize = 13.sp)
         }
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled, colors = glassSwitchColors())
     }
@@ -208,17 +206,23 @@ private fun Hint(text: String, warning: Boolean = false) {
 
 // =================================================================== início das configurações
 
-private class Category(val id: String, val icon: ImageVector, val title: String, val description: String)
+private class Category(
+    val id: String, val icon: ImageVector, val title: String, val description: String,
+    val group: String, val tone: Int
+)
 
 private val CATEGORIES = listOf(
-    Category("personalizacao", Icons.Default.Palette, "Personalização", "Temas, cores e aparência"),
-    Category("player", Icons.Default.PlayCircle, "Player", "Player Full e Mini Player"),
-    Category("biblioteca", Icons.Default.Folder, "Biblioteca", "Whitelist, Blacklist e pastas"),
-    Category("letras", Icons.Default.Subtitles, "Letras", "Pesquisa e exibição"),
-    Category("behavior", Icons.Default.TouchApp, "Behavior", "Gestos e ações"),
-    Category("backup", Icons.Default.Backup, "Backup", "Exportação e restauração"),
-    Category("localizador", Icons.Default.MyLocation, "Localizador", "Localização de músicas"),
-    Category("sobre", Icons.Default.Info, "Sobre", "Informações e versão")
+    Category("personalizacao", Icons.Default.Palette, "Aparência e recursos visuais", "Temas, cores, arte e vidro", "Reprodução & UI", 2),
+    Category("player", Icons.Default.PlayCircle, "Player", "Player completo e Mini Player", "Reprodução & UI", 0),
+    Category("@eq", Icons.Default.Equalizer, "Equalizador", "10 bandas, bass boost, virtualizer e reverb", "Reprodução & UI", 1),
+    Category("@signal", Icons.Default.GraphicEq, "Caminho do sinal", "Do arquivo até a saída de áudio", "Reprodução & UI", 0),
+    Category("letras", Icons.Default.Subtitles, "Letras", "Pesquisa e exibição", "Reprodução & UI", 2),
+    Category("behavior", Icons.Default.TouchApp, "Gestos e ações", "Toques e deslizes no player", "Reprodução & UI", 1),
+    Category("@stats", Icons.Default.BarChart, "Estatísticas de escuta", "Tops, histórico e Wrapped", "Dados & Biblioteca", 0),
+    Category("biblioteca", Icons.Default.Folder, "Biblioteca e conteúdo", "Pastas, whitelist e blacklist", "Dados & Biblioteca", 1),
+    Category("localizador", Icons.Default.MyLocation, "Localizador", "Onde estão suas músicas", "Dados & Biblioteca", 2),
+    Category("backup", Icons.Default.Backup, "Backup", "Exportação e restauração", "Sistema & Sobre", 0),
+    Category("sobre", Icons.Default.Info, "Sobre", "Informações e versão", "Sistema & Sobre", 2)
 )
 
 @Composable
@@ -228,7 +232,9 @@ internal fun SettingsScreen(
     hasPermission: Boolean,
     hasCurrentTrack: Boolean,
     onOpenPlayer: () -> Unit,
-    onShowInLibrary: (AudioTrack) -> Unit
+    onShowInLibrary: (AudioTrack) -> Unit,
+    onOpenEqualizer: () -> Unit,
+    onOpenSignal: () -> Unit
 ) {
     Crossfade(targetState = nav.settingsPage, animationSpec = tween(200), label = "settingsPage") { page ->
         val back = { nav.settingsPage = null }
@@ -241,41 +247,88 @@ internal fun SettingsScreen(
             "backup" -> BackupPage(vm, back)
             "localizador" -> LocatorPage(vm, onShowInLibrary, back)
             "sobre" -> AboutPage(vm, back)
-            else -> SettingsHome(nav)
+            else -> SettingsHome(nav, hasCurrentTrack, onOpenEqualizer, onOpenSignal)
         }
     }
 }
 
 @Composable
-private fun SettingsHome(nav: AppNav) {
+private fun SettingsHome(nav: AppNav, hasCurrentTrack: Boolean, onEq: () -> Unit, onSignal: () -> Unit) {
     val c = WC
-    LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 18.dp),
-        contentPadding = PaddingValues(bottom = 12.dp + LocalBottomInset.current)
-    ) {
-        item {
-            Text("Configurações", color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, modifier = Modifier.padding(top = 14.dp))
-            Text("Ajuste o WMusic do seu jeito", color = c.muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 14.dp))
-        }
-        items(CATEGORIES, key = { it.id }) { cat ->
-            GlassCard(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                shape = RoundedCornerShape(28.dp),
-                onClick = { nav.settingsPage = cat.id },
-                contentPadding = PaddingValues(16.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(46.dp).glass(RoundedCornerShape(16.dp), tint = c.accent, tintAlpha = 0.20f, elevation = 0.dp),
-                        contentAlignment = Alignment.Center
+    val context = LocalContext.current
+    var searching by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) CATEGORIES
+        else CATEGORIES.filter { it.title.lowercase().contains(q) || it.description.lowercase().contains(q) || it.group.lowercase().contains(q) }
+    }
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(
+            title = "Configurações", onBack = { nav.back() },
+            actionIcon = if (searching) Icons.Default.Close else Icons.Default.Search,
+            actionDescription = "Pesquisar nas configurações",
+            onAction = { searching = !searching; if (!searching) query = "" }
+        )
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp + LocalBottomInset.current)
+        ) {
+            if (searching) {
+                item {
+                    OutlinedTextField(
+                        value = query, onValueChange = { query = it }, singleLine = true,
+                        placeholder = { Text("Buscar configuração", color = c.muted) },
+                        shape = RoundedCornerShape(28.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = c.text, unfocusedTextColor = c.text, cursorColor = c.accent,
+                            focusedContainerColor = c.surfaceHigh, unfocusedContainerColor = c.surfaceHigh,
+                            focusedBorderColor = c.accent, unfocusedBorderColor = Color.Transparent
+                        )
+                    )
+                }
+            }
+            if (filtered.isEmpty()) {
+                item { EmptyState(Icons.Default.Search, "Nada encontrado", "Tente outra palavra, como \"cor\", \"letra\" ou \"backup\".") }
+            }
+            val groups = filtered.groupBy { it.group }
+            groups.forEach { (group, list) ->
+                item(key = "g_$group") {
+                    Text(group, color = c.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp, top = 22.dp, bottom = 10.dp))
+                }
+                items(list.size, key = { list[it].id }) { i ->
+                    val cat = list[i]
+                    val big = 32.dp
+                    val small = 8.dp
+                    val shape = RoundedCornerShape(
+                        topStart = if (i == 0) big else small, topEnd = if (i == 0) big else small,
+                        bottomStart = if (i == list.lastIndex) big else small, bottomEnd = if (i == list.lastIndex) big else small
+                    )
+                    val tone = when (cat.tone) { 0 -> c.container; 1 -> c.container2; else -> c.container3 }
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 1.5.dp).clip(shape)
+                            .background(c.surface.copy(alpha = if (c.dark) 0.85f else 0.95f))
+                            .clickable {
+                                when (cat.id) {
+                                    "@eq" -> onEq()
+                                    "@signal" -> if (hasCurrentTrack) onSignal() else context.toast("Toque uma música para ver o caminho do sinal.")
+                                    "@stats" -> nav.openStats()
+                                    else -> nav.settingsPage = cat.id
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(cat.icon, null, tint = c.accentFg)
+                        Box(Modifier.size(60.dp).clip(RoundedCornerShape(20.dp)).background(tone), contentAlignment = Alignment.Center) {
+                            Icon(cat.icon, null, tint = onColorFor(tone), modifier = Modifier.size(30.dp))
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 18.dp)) {
+                            Text(cat.title, color = c.text, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(cat.description, color = c.muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = c.muted)
                     }
-                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                        Text(cat.title, color = c.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                        Text(cat.description, color = c.muted, fontSize = 12.sp)
-                    }
-                    Icon(Icons.Default.ChevronRight, null, tint = c.muted)
                 }
             }
         }
@@ -909,7 +962,7 @@ private fun AboutPage(vm: MainViewModel, onBack: () -> Unit) {
             val code = info.versionCode.toString()
             name to code
         } catch (_: Exception) {
-            "22.0.0" to "22"
+            "22.2.0" to "22.2"
         }
     }
     PageScaffold("Sobre", onBack) {

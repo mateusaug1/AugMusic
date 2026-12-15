@@ -103,6 +103,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
     var showSpeed by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
     var showQuick by remember { mutableStateOf(false) }
+    var showSignal by remember { mutableStateOf(false) }
     var showWrapped by remember { mutableStateOf(false) }
     var radioPool by remember { mutableStateOf<List<AudioTrack>?>(null) }
     var playSource by remember { mutableStateOf("Biblioteca") }
@@ -193,7 +194,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            vm.updateProfilePhoto(uri.toString())
+            vm.setProfilePhoto(uri.toString())
         }
     }
 
@@ -381,7 +382,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
     // Enquanto há painel/diálogo aberto o app atrás é desfocado (Android 12+), como nos sheets do iOS 26.
     val anyModal = menuTrack != null || detailsTrack != null || editingTrack != null || deleteCandidate != null ||
         playlistToDelete != null || showCreatePlaylist || showAddToPlaylist || showSort || showQueue ||
-        showLyrics || showTimer || showSpeed || showEqualizer || showQuick
+        showLyrics || showTimer || showSpeed || showEqualizer || showQuick || showSignal
     val modalBlur by animateDpAsState(
         targetValue = if (anyModal && GLASS_BLUR_SUPPORTED) 16.dp else 0.dp,
         animationSpec = tween(280), label = "modalBlur"
@@ -416,7 +417,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
                             .glassSource(backdrop)
                             .windowInsetsPadding(
                                 WindowInsets.safeDrawing.only(
-                                    if (showTop) WindowInsetsSides.Horizontal
+                                    if (showTop || nav.destination == "settings") WindowInsetsSides.Horizontal
                                     else WindowInsetsSides.Top + WindowInsetsSides.Horizontal
                                 )
                             )
@@ -436,7 +437,9 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
                                     vm = vm, nav = nav, hasPermission = hasPermission,
                                     hasCurrentTrack = currentTrack != null,
                                     onOpenPlayer = { showFull = true },
-                                    onShowInLibrary = { nav.showTrackInLibrary(it) }
+                                    onShowInLibrary = { nav.showTrackInLibrary(it) },
+                                    onOpenEqualizer = { showEqualizer = true },
+                                    onOpenSignal = { showSignal = true }
                                 )
                                 else -> HomeScreen(
                                     data = data, vm = vm, nav = nav, ps = ps, current = currentTrack, actions = actions,
@@ -512,6 +515,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
                         onMenuAction = { a ->
                             when (a) {
                                 PlayerMenuAction.DETAILS -> detailsTrack = full
+                                PlayerMenuAction.SIGNAL -> showSignal = true
                                 PlayerMenuAction.EDIT -> editingTrack = full
                                 PlayerMenuAction.SHARE -> shareTrack(context, full)
                                 PlayerMenuAction.PLAYLIST -> { pendingPlaylistTrack = full; showAddToPlaylist = true }
@@ -566,7 +570,44 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
                 onRemoveFromPlaylist = if (nav.libraryTab == "Playlists" && openPlaylist != null) {
                     { vm.removeFromPlaylist(openPlaylist, track.id); menuTrack = null }
                 } else null,
-                onDelete = { deleteCandidate = track; menuTrack = null }
+                onDelete = { deleteCandidate = track; menuTrack = null },
+                onPlayNext = {
+                    controller?.let { player ->
+                        val item = toMediaItem(context, track)
+                        if (player.mediaItemCount == 0) {
+                            player.setMediaItem(item); player.prepare(); player.play(); currentTrack = track
+                        } else player.addMediaItem(player.currentMediaItemIndex + 1, item)
+                        context.toast("Vai tocar a seguir")
+                    }
+                    menuTrack = null
+                },
+                onMix = {
+                    // mix: a música escolhida + o que combina (mesmo artista/gênero), via rádio infinita
+                    val g = track.genre?.toString()?.trim().orEmpty()
+                    val similar = data.tracks.filter {
+                        normKey(it.artist) == normKey(track.artist) ||
+                            (g.isNotEmpty() && it.genre?.toString()?.trim().equals(g, ignoreCase = true))
+                    }
+                    startRadio(if (similar.size >= 8) similar else data.tracks)
+                    menuTrack = null
+                },
+                onArtist = { nav.openArtist(track.artistKey, track.artist); menuTrack = null },
+                onAlbum = { nav.openAlbum(track.albumKey, track.album); menuTrack = null },
+                onVideo = {
+                    val q = android.net.Uri.encode("${track.artist} ${track.title}")
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=$q"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                    menuTrack = null
+                },
+                onTimer = { showTimer = true; menuTrack = null },
+                onSignal = {
+                    if (ps.currentMediaId == track.id) showSignal = true else detailsTrack = track
+                    menuTrack = null
+                }
             ),
             onDismiss = { menuTrack = null }
         )
@@ -706,6 +747,9 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
     }
 
     if (showEqualizer) EqualizerDialog(onDismiss = { showEqualizer = false })
+    if (showSignal) {
+        currentTrack?.let { cur -> SignalPathSheet(track = cur, ps = ps, onDismiss = { showSignal = false }) }
+    }
     if (showQueue) QueueSheet(ps = ps, controller = controller, onDismiss = { showQueue = false })
 
     if (showQuick) {
@@ -713,7 +757,7 @@ internal fun AugMusicApp(controller: MediaController?, vm: MainViewModel) {
             photoUri = vm.profilePhoto,
             year = remember { Calendar.getInstance().get(Calendar.YEAR) },
             onChangePhoto = { photoPicker.launch(arrayOf("image/*")) },
-            onResetPhoto = { vm.updateProfilePhoto(null) },
+            onResetPhoto = { vm.setProfilePhoto(null) },
             onWrapped = { showQuick = false; showWrapped = true },
             onSettings = { showQuick = false; nav.openSettings(null) },
             onStats = { showQuick = false; nav.openStats() },

@@ -78,7 +78,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) { playStore.clear() }
     }
 
-    fun updateProfilePhoto(uri: String?) {
+    fun setProfilePhoto(uri: String?) {
         store.profilePhoto = uri
         profilePhoto = uri
     }
@@ -300,7 +300,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         @Suppress("DEPRECATION")
         app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
     } catch (_: Exception) {
-        "22.0.0"
+        "22.2.0"
     }
 
     suspend fun exportBackup(uri: Uri, sections: BackupSections): Result<Unit> {

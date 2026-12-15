@@ -121,7 +121,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
-internal enum class PlayerMenuAction { DETAILS, EDIT, SHARE, PLAYLIST, RINGTONE, LOCATE, LYRICS, SETTINGS }
+internal enum class PlayerMenuAction { DETAILS, SIGNAL, EDIT, SHARE, PLAYLIST, RINGTONE, LOCATE, LYRICS, SETTINGS }
 
 // ------------------------------------------------------------------ fundo dinâmico
 
@@ -326,7 +326,7 @@ private fun SegButton(icon: ImageVector, description: String, active: Boolean, m
 private fun formatKhz(hz: Int): String =
     if (hz % 1000 == 0) "${hz / 1000} kHz" else String.format(java.util.Locale.ROOT, "%.1f kHz", hz / 1000.0)
 
-private fun codecLabel(track: AudioTrack, fmt: AudioFormatInfo?): String? {
+internal fun codecLabel(track: AudioTrack, fmt: AudioFormatInfo?): String? {
     val mime = (fmt?.mime ?: track.mimeType)?.lowercase()
     val ext = track.path?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.isNotBlank() && it.length <= 5 }
     if (mime == null) return ext
@@ -516,6 +516,7 @@ private fun FullPlayerBody(
                             item("Equalizador", Icons.Default.Equalizer) { onEqualizer() }
                             item(if (sleepActive) "Temporizador (ativo)" else "Temporizador", Icons.Default.Timer) { onTimer() }
                             item("Velocidade (${ps.speed}×)", Icons.Default.Speed) { onSpeed() }
+                            item("Caminho do sinal", Icons.Default.GraphicEq) { onMenuAction(PlayerMenuAction.SIGNAL) }
                             item("Detalhes da música", Icons.Default.Info) { onMenuAction(PlayerMenuAction.DETAILS) }
                             item("Editar informações", Icons.Default.Edit) { onMenuAction(PlayerMenuAction.EDIT) }
                             item("Compartilhar", Icons.Default.Share) { onMenuAction(PlayerMenuAction.SHARE) }
@@ -603,7 +604,7 @@ private fun FullPlayerBody(
                     Spacer(Modifier.height(4.dp))
                     Row(
                         Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.28f))
-                            .clickable { onMenuAction(PlayerMenuAction.DETAILS) }
+                            .clickable { onMenuAction(PlayerMenuAction.SIGNAL) }
                             .padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

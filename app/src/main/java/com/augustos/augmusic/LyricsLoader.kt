@@ -140,7 +140,7 @@ internal object LrcLib {
             try {
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
-                conn.setRequestProperty("User-Agent", "WMusic/22.0 (Android)")
+                conn.setRequestProperty("User-Agent", "WMusic/22.2 (Android)")
                 conn.setRequestProperty("Accept", "application/json")
                 if (conn.responseCode != 200) error("Servidor respondeu ${conn.responseCode}")
                 val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }

@@ -53,6 +53,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.OndemandVideo
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.QueuePlayNext
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,25 +81,52 @@ internal class TrackMenuActions(
     val onPlaylist: () -> Unit,
     val onLocate: () -> Unit,
     val onRemoveFromPlaylist: (() -> Unit)?,
-    val onDelete: () -> Unit
+    val onDelete: () -> Unit,
+    val onPlayNext: () -> Unit = {},
+    val onMix: () -> Unit = {},
+    val onArtist: () -> Unit = {},
+    val onAlbum: () -> Unit = {},
+    val onVideo: () -> Unit = {},
+    val onTimer: () -> Unit = {},
+    val onSignal: () -> Unit = {}
 )
 
 @Composable
-private fun QuickAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickTile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = WC
-    GlassCard(
-        modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        tint = if (active) c.accent else null,
-        tintAlpha = 0.24f,
-        elevation = 4.dp,
-        onClick = onClick,
-        contentPadding = PaddingValues(vertical = 14.dp),
+    Column(
+        modifier.clip(RoundedCornerShape(28.dp))
+            .background(if (active) c.container else c.surfaceHigh)
+            .clickable(onClick = onClick)
+            .padding(vertical = 18.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, null, tint = c.accentFg, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.height(5.dp))
-        Text(label, color = c.text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Icon(icon, null, tint = if (active) c.onContainer else c.text, modifier = Modifier.size(28.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(label, color = if (active) c.onContainer else c.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun MenuCell(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier,
+    destructive: Boolean = false, onClick: () -> Unit
+) {
+    val c = WC
+    Row(
+        modifier.clip(RoundedCornerShape(26.dp)).background(c.surface.copy(alpha = if (c.dark) 0.9f else 0.95f))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(if (destructive) c.danger.copy(alpha = 0.22f) else c.surfaceHigh),
+            contentAlignment = Alignment.Center
+        ) { Icon(icon, null, tint = if (destructive) c.danger else c.text, modifier = Modifier.size(24.dp)) }
+        Spacer(Modifier.width(14.dp))
+        Text(
+            label, color = if (destructive) c.danger else c.text, fontSize = 17.sp, maxLines = 2,
+            overflow = TextOverflow.Ellipsis, lineHeight = 21.sp, modifier = Modifier.weight(1f)
+        )
     }
 }
 
@@ -105,30 +140,65 @@ internal fun TrackMenuSheet(
 ) {
     val c = WC
     GlassModalSheet(onDismiss = onDismiss, skipPartiallyExpanded = true) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            Row(Modifier.padding(horizontal = 22.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                ArtworkImage(track, Modifier.size(60.dp), RoundedCornerShape(18.dp), ArtSize.SMALL, elevated = true)
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(track.title, color = c.text, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist, color = c.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+            Row(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                ArtworkImage(track, Modifier.size(70.dp), RoundedCornerShape(22.dp), ArtSize.SMALL, elevated = true)
+                Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                    Text(track.title, color = c.text, fontWeight = FontWeight.Bold, fontSize = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, color = c.muted, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickAction(Icons.Default.PlayArrow, "Tocar agora", false, Modifier.weight(1f), actions.onPlay)
-                QuickAction(Icons.Default.QueueMusic, "Adicionar à fila", false, Modifier.weight(1f), actions.onQueue)
-                QuickAction(
+            if (track.album.isNotBlank()) {
+                Row(Modifier.padding(start = 8.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Album, null, tint = c.muted, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(track.album, color = c.muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(40.dp)).background(c.accent)
+                    .clickable(onClick = actions.onMix).padding(horizontal = 22.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Shuffle, null, tint = c.onAccent, modifier = Modifier.size(26.dp))
+                Spacer(Modifier.width(16.dp))
+                Text("Iniciar um mix", color = c.onAccent, fontSize = 19.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Icon(Icons.Default.ArrowForward, null, tint = c.onAccent, modifier = Modifier.size(22.dp))
+            }
+
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickTile(
                     if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     if (isFavorite) "Favoritada" else "Favoritar", isFavorite, Modifier.weight(1f), actions.onFavorite
                 )
+                QuickTile(Icons.Default.QueuePlayNext, "Jogue a seguir", false, Modifier.weight(1f), actions.onPlayNext)
+                QuickTile(Icons.Default.PlaylistAdd, "Adic. à lista", false, Modifier.weight(1f), actions.onPlaylist)
             }
-            MenuRow(Icons.Default.PlaylistAdd, "Adicionar à playlist", onClick = actions.onPlaylist)
-            actions.onRemoveFromPlaylist?.let { MenuRow(Icons.Default.Close, "Remover desta playlist", onClick = it) }
-            MenuRow(Icons.Default.Info, "Detalhes do arquivo", onClick = actions.onDetails)
-            MenuRow(Icons.Default.FolderOpen, "Abrir localização do arquivo", onClick = actions.onLocate)
-            MenuRow(Icons.Default.Edit, "Editar informações", onClick = actions.onEdit)
-            MenuRow(Icons.Default.Share, "Compartilhar", onClick = actions.onShare)
-            MenuRow(Icons.Default.PlayCircle, "Definir como toque", onClick = actions.onRingtone)
-            MenuRow(Icons.Default.Delete, "Excluir música", "Remove o arquivo do aparelho", destructive = true, onClick = actions.onDelete)
+
+            val cells = buildList<Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>> {
+                add(Triple(Icons.Default.PlayArrow, "Tocar agora", actions.onPlay))
+                add(Triple(Icons.Default.Timer, "Temporizador", actions.onTimer))
+                add(Triple(Icons.Default.QueueMusic, "Adicionar à fila", actions.onQueue))
+                add(Triple(Icons.Default.Person, "Artista", actions.onArtist))
+                add(Triple(Icons.Default.Album, "Álbum", actions.onAlbum))
+                add(Triple(Icons.Default.OndemandVideo, "Vídeo de música", actions.onVideo))
+                add(Triple(Icons.Default.Share, "Compartilhar", actions.onShare))
+                add(Triple(Icons.Default.Edit, "Editar informações", actions.onEdit))
+                add(Triple(Icons.Default.PlayCircle, "Definir como toque", actions.onRingtone))
+                add(Triple(Icons.Default.FolderOpen, "Abrir localização", actions.onLocate))
+                add(Triple(Icons.Default.Info, "Detalhes do arquivo", actions.onDetails))
+                actions.onRemoveFromPlaylist?.let { add(Triple(Icons.Default.Close, "Remover desta playlist", it)) }
+            }
+            Spacer(Modifier.height(10.dp))
+            cells.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    pair.forEach { (icon, label, click) -> MenuCell(icon, label, Modifier.weight(1f), onClick = click) }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            MenuCell(Icons.Default.GraphicEq, "Detalhes do áudio", Modifier.fillMaxWidth().padding(top = 3.dp), onClick = actions.onSignal)
+            MenuCell(Icons.Default.Delete, "Excluir música (remove o arquivo)", Modifier.fillMaxWidth().padding(top = 9.dp), destructive = true, onClick = actions.onDelete)
             Spacer(Modifier.height(28.dp))
         }
     }

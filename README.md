@@ -7,9 +7,9 @@
   <p><strong>Sua música. Seu estilo. Sua experiência.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/Android-App-10120F?style=flat-square&logo=android&logoColor=B7F36B" alt="Android app" />
-    <img src="https://img.shields.io/badge/Kotlin-Development-10120F?style=flat-square&logo=kotlin&logoColor=B7F36B" alt="Kotlin" />
-    <img src="https://img.shields.io/badge/Status-Em%20desenvolvimento-B7F36B?style=flat-square&labelColor=10120F" alt="Em desenvolvimento" />
+    <img src="https://img.shields.io/badge/Android-App-10120F?style=flat-square&logo=android&logoColor=F8A5D2" alt="Android app" />
+    <img src="https://img.shields.io/badge/Kotlin-Development-10120F?style=flat-square&logo=kotlin&logoColor=F8A5D2" alt="Kotlin" />
+    <img src="https://img.shields.io/badge/Status-Em%20desenvolvimento-F8A5D2?style=flat-square&labelColor=10120F" alt="Em desenvolvimento" />
   </p>
 
   <p>
@@ -33,7 +33,7 @@ O repositório também inclui uma landing page para apresentar o projeto e sua i
 | Elemento | Cor |
 |:--|:--|
 | Fundo | `#10120F` |
-| Destaque | `#B7F36B` |
+| Destaque | `#F8A5D2` |
 
 A proposta visual prioriza contraste, clareza e uma interface sem excesso de elementos.
 

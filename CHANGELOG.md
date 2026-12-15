@@ -1,5 +1,20 @@
 # WMusic — Changelog
 
+## V22.2 (versionCode 222) — telas antigas refeitas no estilo novo
+
+> Não compilado no ambiente de desenvolvimento (sem Android SDK). Compile e teste no aparelho.
+
+- **Configurações:** cabeçalho de vidro (voltar + título + busca), grupos com rótulo na cor de destaque
+  (Reprodução & UI · Dados & Biblioteca · Sistema & Sobre), cartões com ícone colorido, busca dentro das configurações.
+  Equalizador, Caminho do sinal e Estatísticas agora também estão listados ali. Todas as subpáginas usam o mesmo cabeçalho.
+- **Equalizador (novo):** painel com curva ao vivo, presets em pílula, 10 faixas com valor em dB, cartões de Bass Boost/Virtualizer/Reverb e "Zerar tudo".
+- **Caminho do sinal (novo):** Fonte → DSP → Volume → Saída → Dispositivo, só com dados reais (codec, taxa, canais, bitrate, EQ/efeitos,
+  volume do sistema, taxa e buffer nativos, dispositivo provável). Abre pelo chip de formato no player, pelo menu ⋮ ou pelo menu da música.
+- **Menu da música (novo):** cabeçalho com capa e álbum, **Iniciar um mix**, Favoritar · Jogue a seguir · Adicionar à lista,
+  grade com Temporizador, Fila, Artista, Álbum, Vídeo de música (busca no YouTube), Compartilhar, Editar, Toque, Localização, Detalhes, e Detalhes do áudio.
+- Limpeza da V13: textos, versão, workflow e nome dos artefatos atualizados. A chave interna das preferências (`settings_v13`) foi mantida de propósito,
+  para ninguém perder as configurações já salvas.
+
 ## V22.0 (versionCode 22) — redesign completo (inspirado nos prints do LastWave)
 
 > Não compilado no ambiente de desenvolvimento (sem Android SDK). Rode `./gradlew assembleDebug` e teste no aparelho.

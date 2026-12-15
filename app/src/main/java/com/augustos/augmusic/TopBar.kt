@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -179,6 +180,45 @@ internal fun PillChipStrip(
                     name, maxLines = 1,
                     color = if (sel) c.onContainer else c.muted,
                     fontSize = 17.sp, fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+/** Cabeçalho das telas internas (Configurações etc.): voltar + título + ação opcional. */
+@Composable
+internal fun ScreenHeader(
+    title: String,
+    onBack: () -> Unit,
+    actionIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    actionDescription: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    val c = WC
+    val shape = RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp)
+    Box(
+        Modifier.fillMaxWidth()
+            .glass(shape, elevation = 0.dp)
+            .windowInsetsPadding(WindowInsets.statusBars)
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 18.dp, top = 14.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            GlassIconButton(
+                onClick = onBack, icon = Icons.Default.ArrowBack,
+                contentDescription = "Voltar", size = 50.dp, iconSize = 26.dp
+            )
+            Spacer(Modifier.width(16.dp))
+            Text(
+                title, color = c.text, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp,
+                maxLines = 1, modifier = Modifier.weight(1f)
+            )
+            if (actionIcon != null && onAction != null) {
+                GlassIconButton(
+                    onClick = onAction, icon = actionIcon, contentDescription = actionDescription,
+                    size = 50.dp, iconSize = 26.dp
                 )
             }
         }

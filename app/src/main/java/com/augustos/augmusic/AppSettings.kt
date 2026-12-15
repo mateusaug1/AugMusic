@@ -43,7 +43,7 @@ private fun JSONObject.strings(key: String): List<String> {
 }
 
 /**
- * Todas as preferências visuais/comportamentais da V13 em um único objeto imutável,
+ * Todas as preferências visuais/comportamentais da V22 em um único objeto imutável,
  * persistido como JSON (o mesmo JSON entra no backup). Alterações valem imediatamente.
  */
 internal data class AppSettings(
