@@ -15,7 +15,7 @@ android {
         versionCode = 222
         versionName = "22.2.0"
         // Metadado de compilação exibido em Configurações › Sobre.
-        buildConfigField("String", "BUILD_DATE", "\"${java.time.LocalDate.now()}\"")
+        buildConfigField("String", "BUILD_DATE", "\"2026-12-14\"")
     }
 
     buildTypes {
