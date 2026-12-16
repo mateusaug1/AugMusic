@@ -1036,8 +1036,8 @@ private fun OnlinePage(vm: MainViewModel, onBack: () -> Unit) {
             ToggleRow(
                 "Usar o modo Online", "Troca as abas locais por Início, Pesquisar e Biblioteca online (o logo do WMusic também alterna)",
                 vm.onlineMode
-            ) { on -> vm.setOnlineMode(on) }
-            ChoiceRow("Provedor", listOf("spotify" to "Spotify", "youtube" to "YouTube Music"), vm.onlineProvider) { v -> vm.setOnlineProvider(v) }
+            ) { on -> vm.updateOnlineMode(on) }
+            ChoiceRow("Provedor", listOf("spotify" to "Spotify", "youtube" to "YouTube Music"), vm.onlineProvider) { v -> vm.updateOnlineProvider(v) }
         }
         Section("Spotify") {
             InfoRow("Conta", if (vm.spotifyConnected) "Conectada${vm.spotifyUser?.let { " · $it" } ?: ""}" else "Não conectada")
