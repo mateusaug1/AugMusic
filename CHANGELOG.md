@@ -1,5 +1,21 @@
 # WMusic — Changelog
 
+## V125.0.0 (versionCode 1250) — modo Online completo
+
+> Não compilado no ambiente de desenvolvimento (sem Android SDK) e não testado contra as APIs reais.
+
+- **Online substitui o local:** ao entrar no modo Online, as abas viram **Início · Pesquisar · Biblioteca** (online); Estatísticas, mini player local e
+  botão de atualizar somem, e o player local é pausado. Voltar ao modo Local restaura tudo.
+- **Chaves embutidas no build:** `YOUTUBE_API_KEY` e `SPOTIFY_CLIENT_ID` são lidas de variável de ambiente (GitHub Secrets), `local.properties` ou `-P`
+  e viram `BuildConfig`. Com elas, o usuário só toca em "Entrar com o Spotify"; sem elas, o app pede para digitar (plano B).
+- **Spotify (login oficial OAuth/PKCE):** Início (tocadas recentemente, mais ouvidas), Pesquisar (paginação de 10 em 10), Biblioteca (curtidas, playlists, salvas).
+  Tocar uma faixa controla o app do Spotify pela Web API oficial (Spotify Connect), com barra de controle (anterior, tocar/pausar, próxima). Exige Premium.
+- **YouTube Music (sem login):** Início "Em alta na música", Pesquisar (com duração) e **player dentro do app** pelo player oficial incorporado (IFrame API),
+  com fila, anterior/próxima e avanço automático. O vídeo fica visível (regra do YouTube) e toca enquanto o painel está aberto.
+- **Salvas online:** coração em qualquer faixa (Spotify ou YouTube); lista guardada só no aparelho.
+- Cache de 20 minutos nas listas para poupar a cota da API do YouTube.
+- Sem download de músicas do Spotify/YouTube e sem extração de áudio: ver LEIA-ME-V125.
+
 ## V55.0.0 (versionCode 550) — modo Local / Online
 
 > Não compilado no ambiente de desenvolvimento (sem Android SDK). Compile e teste no aparelho.

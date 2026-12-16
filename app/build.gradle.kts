@@ -4,6 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Chaves do modo Online (V125): lidas de variável de ambiente (GitHub secrets), local.properties ou -P. Nunca vão para o git.
+val onlineSecrets = java.util.Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun onlineSecret(name: String): String =
+    (System.getenv(name) ?: onlineSecrets.getProperty(name) ?: (project.findProperty(name) as String?) ?: "")
+        .replace("\\", "").replace("\"", "")
+
 val releaseStoreFilePath = System.getenv("KEYSTORE_PATH")
 val releaseStorePassword = System.getenv("KEYSTORE_PASSWORD")
 val releaseKeyAlias = System.getenv("KEY_ALIAS")
@@ -24,10 +33,12 @@ android {
         applicationId = "com.augustos.augmusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 550
-        versionName = "55.0.0"
+        versionCode = 1250
+        versionName = "125.0.0"
         // Metadado de compilação exibido em Configurações › Sobre.
-        buildConfigField("String", "BUILD_DATE", "\"2026-12-15\"")
+        buildConfigField("String", "YOUTUBE_API_KEY", "\"${onlineSecret("YOUTUBE_API_KEY")}\"")
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${onlineSecret("SPOTIFY_CLIENT_ID")}\"")
+        buildConfigField("String", "BUILD_DATE", "\"${java.time.LocalDate.now()}\"")
     }
 
     signingConfigs {

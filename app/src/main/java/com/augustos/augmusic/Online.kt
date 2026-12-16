@@ -46,6 +46,8 @@ internal class OnlineTrack(
     val imageUrl: String?
 ) {
     val appUri: String get() = if (provider == "spotify") "spotify:track:$id" else "https://music.youtube.com/watch?v=$id"
+    fun withDuration(ms: Long) = OnlineTrack(provider, id, title, artist, album, ms, imageUrl)
+    val key: String get() = "$provider:$id"
     val webUrl: String get() = if (provider == "spotify") "https://open.spotify.com/track/$id" else "https://music.youtube.com/watch?v=$id"
 }
 
@@ -96,7 +98,7 @@ internal class OnlineStore(context: Context) {
 
 private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
-private fun http(method: String, url: String, headers: Map<String, String> = emptyMap(), form: String? = null): Pair<Int, String> {
+private fun http(method: String, url: String, headers: Map<String, String> = emptyMap(), form: String? = null, json: String? = null): Pair<Int, String> {
     val conn = URL(url).openConnection() as HttpURLConnection
     try {
         conn.requestMethod = method
@@ -108,6 +110,11 @@ private fun http(method: String, url: String, headers: Map<String, String> = emp
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
             conn.outputStream.use { it.write(form.toByteArray(Charsets.UTF_8)) }
+        }
+        if (json != null) {
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
         }
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
@@ -138,7 +145,8 @@ private fun spotifyError(code: Int, body: String): Exception {
 /** Cliente da Web API oficial do Spotify (OAuth 2.0 com PKCE; sem segredo do app no aparelho). */
 internal object SpotifyApi {
     const val REDIRECT = "wmusic://spotify-callback"
-    private const val SCOPES = "user-library-read playlist-read-private playlist-read-collaborative user-read-private"
+    private const val SCOPES = "user-library-read playlist-read-private playlist-read-collaborative user-read-private " +
+        "user-read-recently-played user-top-read user-read-playback-state user-modify-playback-state"
 
     fun newVerifier(): String {
         val bytes = ByteArray(64)
@@ -190,7 +198,7 @@ internal object SpotifyApi {
         return b
     }
 
-    private fun parseTrack(t: JSONObject?): OnlineTrack? {
+    internal fun parseTrack(t: JSONObject?): OnlineTrack? {
         if (t == null || t.optBoolean("is_local", false)) return null
         val id = t.optString("id")
         if (id.isBlank() || t.optString("type", "track") != "track") return null
@@ -232,6 +240,22 @@ internal object SpotifyApi {
         }
     }
 
+
+    suspend fun recentlyPlayed(token: String): Result<List<OnlineTrack>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val seen = HashSet<String>()
+            JSONObject(get(token, "/me/player/recently-played?limit=30")).optJSONArray("items").objects()
+                .mapNotNull { parseTrack(it.optJSONObject("track")) }.filter { seen.add(it.id) }
+        }
+    }
+
+    suspend fun topTracks(token: String): Result<List<OnlineTrack>> = withContext(Dispatchers.IO) {
+        runCatching {
+            JSONObject(get(token, "/me/top/tracks?limit=20&time_range=short_term")).optJSONArray("items").objects()
+                .mapNotNull { parseTrack(it) }
+        }
+    }
+
     /** Busca limitada a 10 resultados por página (regra da API desde fev/2026). */
     suspend fun search(token: String, query: String, offset: Int = 0): Result<List<OnlineTrack>> = withContext(Dispatchers.IO) {
         runCatching {
@@ -253,7 +277,7 @@ internal object YouTubeApi {
                 val msg = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }.getOrNull().orEmpty()
                 throw Exception(if (code == 403) "A chave do YouTube foi recusada ou a cota acabou. $msg".trim() else "YouTube respondeu $code. $msg".trim())
             }
-            JSONObject(body).optJSONArray("items").objects().mapNotNull { item ->
+            val found = JSONObject(body).optJSONArray("items").objects().mapNotNull { item ->
                 val id = item.optJSONObject("id")?.optString("videoId").orEmpty()
                 val sn = item.optJSONObject("snippet") ?: return@mapNotNull null
                 if (id.isBlank()) return@mapNotNull null
@@ -263,8 +287,152 @@ internal object YouTubeApi {
                 val channel = sn.optString("channelTitle").removeSuffix(" - Topic")
                 OnlineTrack("youtube", id, title, channel, "", 0L, img)
             }
+            val d = durations(key, found.map { it.id })
+            found.map { it.withDuration(d[it.id] ?: 0L) }
         }
     }
+
+    private fun isoSeconds(iso: String): Long {
+        val m = Regex("PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?").matchEntire(iso) ?: return 0L
+        val (h, mi, se) = m.destructured
+        return (h.toLongOrNull() ?: 0L) * 3600 + (mi.toLongOrNull() ?: 0L) * 60 + (se.toLongOrNull() ?: 0L)
+    }
+
+    /** Duração dos vídeos (1 unidade de cota para até 50 ids). */
+    suspend fun durations(key: String, ids: List<String>): Map<String, Long> = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext emptyMap()
+        runCatching {
+            val (code, body) = http("GET", "https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${enc(ids.joinToString(","))}&key=${enc(key)}")
+            if (code !in 200..299) return@runCatching emptyMap<String, Long>()
+            JSONObject(body).optJSONArray("items").objects().associate {
+                it.optString("id") to isoSeconds(it.optJSONObject("contentDetails")?.optString("duration").orEmpty()) * 1000L
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    /** "Em alta" na categoria Música (custa só 1 unidade de cota). */
+    suspend fun trending(key: String, region: String): Result<List<OnlineTrack>> = withContext(Dispatchers.IO) {
+        runCatching {
+            val url = "https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&chart=mostPopular&videoCategoryId=10" +
+                "&regionCode=${enc(region)}&maxResults=25&key=${enc(key)}"
+            val (code, body) = http("GET", url)
+            if (code !in 200..299) {
+                val msg = runCatching { JSONObject(body).optJSONObject("error")?.optString("message") }.getOrNull().orEmpty()
+                throw Exception(if (code == 403) "A chave do YouTube foi recusada ou a cota acabou. $msg".trim() else "YouTube respondeu $code. $msg".trim())
+            }
+            JSONObject(body).optJSONArray("items").objects().mapNotNull { item ->
+                val id = item.optString("id")
+                val sn = item.optJSONObject("snippet") ?: return@mapNotNull null
+                if (id.isBlank()) return@mapNotNull null
+                val thumbs = sn.optJSONObject("thumbnails")
+                val img = thumbs?.optJSONObject("medium")?.optString("url") ?: thumbs?.optJSONObject("default")?.optString("url")
+                val title = android.text.Html.fromHtml(sn.optString("title"), android.text.Html.FROM_HTML_MODE_LEGACY).toString()
+                OnlineTrack(
+                    "youtube", id, title, sn.optString("channelTitle").removeSuffix(" - Topic"), "",
+                    isoSeconds(item.optJSONObject("contentDetails")?.optString("duration").orEmpty()) * 1000L, img
+                )
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ controle remoto do Spotify (Web API oficial)
+
+internal class SpotifyNow(val track: OnlineTrack?, val playing: Boolean, val progressMs: Long, val deviceName: String?)
+
+private class NoActiveDevice : Exception("Nenhum aparelho Spotify ativo. Abra o app do Spotify e tente de novo.")
+
+/** Controla o app do Spotify (Spotify Connect) pela Web API oficial. Exige Spotify Premium. */
+internal object SpotifyPlayer {
+    private fun call(token: String, method: String, path: String, json: String? = null): Pair<Int, String> =
+        http(method, "https://api.spotify.com/v1$path", mapOf("Authorization" to "Bearer $token"), json = json)
+
+    private fun check(c: Int, b: String) {
+        when {
+            c in 200..299 -> Unit
+            c == 404 -> throw NoActiveDevice()
+            c == 403 -> throw Exception("O controle remoto do Spotify exige Premium. Se você é Premium, saia e entre de novo para conceder o acesso.")
+            else -> throw spotifyError(c, b)
+        }
+    }
+
+    private suspend fun firstDeviceId(token: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val (c, b) = call(token, "GET", "/me/player/devices")
+            if (c !in 200..299) null
+            else JSONObject(b).optJSONArray("devices").objects().let { list ->
+                (list.firstOrNull { it.optBoolean("is_active") } ?: list.firstOrNull())?.optString("id")
+            }
+        }.getOrNull()
+    }
+
+    /** Toca a lista começando pela primeira URI no aparelho ativo (ou no primeiro disponível). */
+    suspend fun play(token: String, uris: List<String>): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val body = JSONObject().put("uris", JSONArray(uris)).toString()
+            val (c, b) = call(token, "PUT", "/me/player/play", body)
+            if (c == 404) {
+                val dev = firstDeviceId(token) ?: throw NoActiveDevice()
+                val (c2, b2) = call(token, "PUT", "/me/player/play?device_id=${enc(dev)}", body)
+                check(c2, b2)
+            } else check(c, b)
+        }
+    }
+
+    suspend fun pause(token: String): Result<Unit> = withContext(Dispatchers.IO) { runCatching { val (c, b) = call(token, "PUT", "/me/player/pause", ""); check(c, b) } }
+    suspend fun resume(token: String): Result<Unit> = withContext(Dispatchers.IO) { runCatching { val (c, b) = call(token, "PUT", "/me/player/play", ""); check(c, b) } }
+    suspend fun next(token: String): Result<Unit> = withContext(Dispatchers.IO) { runCatching { val (c, b) = call(token, "POST", "/me/player/next", ""); check(c, b) } }
+    suspend fun previous(token: String): Result<Unit> = withContext(Dispatchers.IO) { runCatching { val (c, b) = call(token, "POST", "/me/player/previous", ""); check(c, b) } }
+
+    suspend fun state(token: String): SpotifyNow? = withContext(Dispatchers.IO) {
+        runCatching {
+            val (c, b) = call(token, "GET", "/me/player")
+            if (c != 200 || b.isBlank()) return@runCatching null
+            val o = JSONObject(b)
+            SpotifyNow(
+                SpotifyApi.parseTrack(o.optJSONObject("item")), o.optBoolean("is_playing"),
+                o.optLong("progress_ms"), o.optJSONObject("device")?.optString("name")
+            )
+        }.getOrNull()
+    }
+}
+
+/** Faixas salvas pelo usuário no modo Online (vale para Spotify e YouTube), guardadas só no aparelho. */
+internal class OnlineFavorites(context: Context) {
+    private val file = java.io.File(context.applicationContext.filesDir, "online_favs.json")
+
+    @Synchronized
+    fun load(): List<OnlineTrack> = runCatching {
+        if (!file.exists()) return emptyList()
+        JSONArray(file.readText(Charsets.UTF_8)).objects().map {
+            OnlineTrack(
+                it.optString("provider"), it.optString("id"), it.optString("title"), it.optString("artist"),
+                it.optString("album"), it.optLong("durationMs"), it.optString("imageUrl").takeIf { u -> u.isNotBlank() }
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    @Synchronized
+    fun save(list: List<OnlineTrack>) {
+        runCatching {
+            val arr = JSONArray()
+            list.forEach { t ->
+                arr.put(
+                    JSONObject().put("provider", t.provider).put("id", t.id).put("title", t.title).put("artist", t.artist)
+                        .put("album", t.album).put("durationMs", t.durationMs).put("imageUrl", t.imageUrl ?: "")
+                )
+            }
+            file.writeText(arr.toString(), Charsets.UTF_8)
+        }
+    }
+}
+
+/** Cache em memória (20 min) para poupar a cota das APIs. */
+internal object OnlineCache {
+    private class Entry(val at: Long, val tracks: List<OnlineTrack>)
+    private val map = HashMap<String, Entry>()
+    @Synchronized fun get(key: String): List<OnlineTrack>? = map[key]?.takeIf { System.currentTimeMillis() - it.at < 20 * 60_000L }?.tracks
+    @Synchronized fun put(key: String, tracks: List<OnlineTrack>) { map[key] = Entry(System.currentTimeMillis(), tracks) }
 }
 
 /** Entrega a faixa ao app oficial (ou ao navegador, se o app não estiver instalado). */

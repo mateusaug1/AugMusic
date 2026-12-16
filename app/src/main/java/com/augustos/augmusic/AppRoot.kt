@@ -78,6 +78,12 @@ private val NAV_ITEMS = listOf(
     GlassTab("library", Icons.Default.LibraryMusic, "Biblioteca")
 )
 
+private val ONLINE_NAV = listOf(
+    GlassTab("home", Icons.Default.Home, "Início"),
+    GlassTab("online_search", Icons.Default.Search, "Pesquisar"),
+    GlassTab("online_library", Icons.Default.LibraryMusic, "Biblioteca")
+)
+
 @Composable
 internal fun AugMusicApp(
     controller: MediaController?,
@@ -198,7 +204,22 @@ internal fun AugMusicApp(
         m
     }
     LaunchedEffect(nav.destination) {
-        if (nav.destination == "home" || nav.destination == "stats" || nav.destination == "library") lastTab = nav.destination
+        if (nav.destination in listOf("home", "stats", "library", "online_search", "online_library")) lastTab = nav.destination
+    }
+
+    // modo Online substitui o conteúdo local: volta ao início e pausa o player local
+    LaunchedEffect(vm.onlineMode) {
+        showFull = false
+        if (nav.destination != "settings") nav.select("home")
+        if (vm.onlineMode) controller?.pause()
+    }
+    // acompanha o que toca no app do Spotify enquanto o controle remoto está visível
+    LaunchedEffect(vm.onlineMode, vm.onlineProvider, vm.spotifyConnected, vm.spotifyLast) {
+        if (!vm.onlineMode || vm.onlineProvider != "spotify" || !vm.spotifyConnected || vm.spotifyLast == null) return@LaunchedEffect
+        while (true) {
+            vm.refreshSpotifyState()
+            delay(4000)
+        }
     }
 
     // ---------------- foto de perfil
@@ -457,19 +478,22 @@ internal fun AugMusicApp(
     // Enquanto há painel/diálogo aberto o app atrás é desfocado (Android 12+), como nos sheets do iOS 26.
     val anyModal = menuTrack != null || detailsTrack != null || editingTrack != null || deleteCandidate != null ||
         playlistToDelete != null || showCreatePlaylist || showAddToPlaylist || showSort || showQueue ||
-        showLyricsOptions || showLyricsProvider || showTimer || showSpeed || showEqualizer || showQuick || showSignal || showMode
+        showLyricsOptions || showLyricsProvider || showTimer || showSpeed || showEqualizer || showQuick || showSignal || showMode || vm.ytOpen
     val modalBlur by animateDpAsState(
         targetValue = if (anyModal && GLASS_BLUR_SUPPORTED) 16.dp else 0.dp,
         animationSpec = tween(280), label = "modalBlur"
     )
 
     val showTop = (nav.destination == "home" || nav.destination == "stats" ||
+        nav.destination == "online_search" || nav.destination == "online_library" ||
         (nav.destination == "library" && !nav.inLibraryDetail))
     val topTitle = when (nav.destination) {
         "stats" -> "Estatísticas"
-        "library" -> "Biblioteca"
+        "library", "online_library" -> "Biblioteca"
+        "online_search" -> "Pesquisar"
         else -> null
     }
+    val navItems = if (vm.onlineMode) ONLINE_NAV else NAV_ITEMS
 
     CompositionLocalProvider(
         LocalGlassBackdrop provides backdrop,
@@ -482,7 +506,7 @@ internal fun AugMusicApp(
                         AppTopBar(
                             title = topTitle,
                             photoUri = vm.profilePhoto,
-                            onSearch = { nav.openSearch() },
+                            onSearch = { if (vm.onlineMode) nav.select("online_search") else nav.openSearch() },
                             onProfile = { showQuick = true },
                             online = vm.onlineMode,
                             onModeClick = { showMode = true }
@@ -500,7 +524,11 @@ internal fun AugMusicApp(
                             )
                     ) {
                         Crossfade(targetState = nav.destination, animationSpec = tween(220), label = "destination") { dest ->
-                            when (dest) {
+                            when {
+                                vm.onlineMode && dest == "online_search" -> OnlineSearch(vm, onChangeMode = { showMode = true })
+                                vm.onlineMode && dest == "online_library" -> OnlineLibrary(vm, onChangeMode = { showMode = true })
+                                vm.onlineMode && dest == "home" -> OnlineHome(vm, onChangeMode = { showMode = true })
+                                else -> when (dest) {
                                 "library" -> LibraryScreen(
                                     data = data, vm = vm, nav = nav, ps = ps, actions = actions,
                                     hasPermission = hasPermission, onRequestPermission = requestPermission,
@@ -518,13 +546,12 @@ internal fun AugMusicApp(
                                     onOpenEqualizer = { showEqualizer = true },
                                     onOpenSignal = { showSignal = true }
                                 )
-                                else -> if (vm.onlineMode) {
-                                    OnlineHome(vm = vm, onChangeMode = { showMode = true })
-                                } else HomeScreen(
+                                else -> HomeScreen(
                                     data = data, vm = vm, nav = nav, ps = ps, current = currentTrack, actions = actions,
                                     hasPermission = hasPermission, onRequestPermission = requestPermission,
                                     playCounts = playCounts
                                 )
+                                }
                             }
                         }
                     }
@@ -537,7 +564,10 @@ internal fun AugMusicApp(
                         .navigationBarsPadding()
                 ) {
                     val mini = currentTrack
-                    if (settings.miniEnabled && mini != null) {
+                    if (vm.onlineMode && vm.onlineProvider == "spotify" && vm.spotifyConnected) {
+                        SpotifyRemoteBar(vm)
+                    }
+                    if (!vm.onlineMode && settings.miniEnabled && mini != null) {
                         MiniPlayer(
                             track = mini, ps = ps, controller = controller, settings = settings,
                             onOpenFull = { showFull = true }, onMenu = { menuTrack = mini }
@@ -547,23 +577,25 @@ internal fun AugMusicApp(
                         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            Modifier.size(58.dp)
-                                .glass(CircleShape, elevation = 12.dp, backdrop = true)
-                                .clip(CircleShape)
-                                .clickable { if (hasPermission) vm.refresh() else requestPermission() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (vm.isLoading) {
-                                CircularProgressIndicator(color = c.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
-                            } else {
-                                Icon(Icons.Default.Refresh, "Atualizar biblioteca", tint = c.text, modifier = Modifier.size(26.dp))
+                        if (!vm.onlineMode) {
+                            Box(
+                                Modifier.size(58.dp)
+                                    .glass(CircleShape, elevation = 12.dp, backdrop = true)
+                                    .clip(CircleShape)
+                                    .clickable { if (hasPermission) vm.refresh() else requestPermission() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (vm.isLoading) {
+                                    CircularProgressIndicator(color = c.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
+                                } else {
+                                    Icon(Icons.Default.Refresh, "Atualizar biblioteca", tint = c.text, modifier = Modifier.size(26.dp))
+                                }
                             }
+                            Spacer(Modifier.width(10.dp))
                         }
-                        Spacer(Modifier.width(10.dp))
                         GlassTabBar(
-                            tabs = NAV_ITEMS,
-                            selectedId = if (nav.destination in listOf("home", "stats", "library")) nav.destination else lastTab,
+                            tabs = navItems,
+                            selectedId = if (navItems.any { it.id == nav.destination }) nav.destination else lastTab,
                             onSelect = { nav.select(it) },
                             modifier = Modifier.weight(1f)
                         )
@@ -877,6 +909,7 @@ internal fun AugMusicApp(
     if (showQueue) QueueSheet(ps = ps, controller = controller, onDismiss = { showQueue = false })
 
     if (showMode) ModeSheet(vm = vm, onDismiss = { showMode = false })
+    if (vm.ytOpen) YouTubePlayerSheet(vm = vm, onDismiss = { vm.closeYt() })
 
     if (showQuick) {
         QuickActionsSheet(

@@ -210,11 +210,11 @@ internal fun ModeSheet(vm: MainViewModel, onDismiss: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ModeCard(Icons.Default.PhoneAndroid, "Local", "Arquivos do aparelho, sem internet", !vm.onlineMode, Modifier.weight(1f)) {
-                    vm.updateOnlineMode(false)
+                    vm.setOnlineMode(false)
                     closing = true
                 }
                 ModeCard(Icons.Default.Cloud, "Online", "Escolha Spotify ou YouTube Music", vm.onlineMode, Modifier.weight(1f)) {
-                    vm.updateOnlineMode(true)
+                    vm.setOnlineMode(true)
                 }
             }
             if (vm.onlineMode) {
@@ -225,15 +225,15 @@ internal fun ModeSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                     if (vm.spotifyConnected) "CONECTADO" else "REQUER LOGIN",
                     vm.onlineProvider == "spotify"
                 ) {
-                    vm.updateOnlineProvider("spotify")
-                    if (!vm.spotifyConnected && vm.spotifyClientId.isNotBlank()) vm.startSpotifyLogin(context)
+                    vm.setOnlineProvider("spotify")
+                    if (!vm.spotifyConnected && vm.spClientId.isNotBlank()) vm.startSpotifyLogin(context)
                     closing = true
                 }
                 ProviderCard(
                     "YouTube Music", "Sem login · busca de músicas", "SEM LOGIN",
                     vm.onlineProvider == "youtube"
                 ) {
-                    vm.updateOnlineProvider("youtube")
+                    vm.setOnlineProvider("youtube")
                     closing = true
                 }
                 if (vm.spotifyConnected) {
