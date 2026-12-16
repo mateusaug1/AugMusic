@@ -1,3 +1,6 @@
+import java.util.Properties
+import java.time.LocalDate
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,7 +8,7 @@ plugins {
 }
 
 // Chaves do modo Online (V125): lidas de variável de ambiente (GitHub secrets), local.properties ou -P. Nunca vão para o git.
-val onlineSecrets = java.util.Properties().apply {
+val onlineSecrets = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
@@ -38,7 +41,7 @@ android {
         // Metadado de compilação exibido em Configurações › Sobre.
         buildConfigField("String", "YOUTUBE_API_KEY", "\"${onlineSecret("YOUTUBE_API_KEY")}\"")
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${onlineSecret("SPOTIFY_CLIENT_ID")}\"")
-        buildConfigField("String", "BUILD_DATE", "\"${java.time.LocalDate.now()}\"")
+        buildConfigField("String", "BUILD_DATE", "\"${LocalDate.now()}\"")
     }
 
     signingConfigs {
