@@ -1,16 +1,16 @@
 {
   "site": {
-    "versao": "V25.0.0",
-    "build": "25.0.0",
-    "apkNome": "WMusic-25.0.0-release.apk",
-    "apkUrl": "https://github.com/mateusaug1/AugMusic/releases/download/v25.0.0/app-release.apk",
+    "versao": "130.0.0",
+    "build": "130.0.0",
+    "apkNome": "WMusic-130.0.0-release.apk",
+    "apkUrl": "https://github.com/mateusaug1/AugMusic/releases/download/v130.0.0/app-release.apk",
     "repoUrl": "https://github.com/mateusaug1/AugMusic",
     "releasesUrl": "https://github.com/mateusaug1/AugMusic/releases"
   },
   "popup": {
     "ativo": true,
     "titulo": "Atualização em andamento",
-    "mensagem": "O WMusic está sendo atualizado para a V25.0.0. O download do APK estará disponível em instantes. Enquanto isso, acompanhe o progresso pelo repositório oficial no GitHub.",
+    "mensagem": "O WMusic está sendo atualizado para a 130.0.0. O download do APK ainda não está disponível — assim que a nova versão for liberada, você poderá baixá-la aqui. Enquanto isso, acompanhe o progresso pelo repositório oficial no GitHub.",
     "botaoPrimario": {
       "texto": "Ver no GitHub",
       "url": "https://github.com/mateusaug1/AugMusic/releases"
