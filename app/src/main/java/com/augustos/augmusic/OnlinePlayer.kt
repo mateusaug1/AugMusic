@@ -325,7 +325,7 @@ internal fun AddToPlaylistSheet(vm: MainViewModel, track: OnlineTrack, onDismiss
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 )
                 GlassButton(
-                    onClick = { vm.createPlaylist(name, track); context.toast("Playlist criada"); onDismiss() },
+                    onClick = { vm.createOnlinePlaylist(name, track); context.toast("Playlist criada"); onDismiss() },
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
                 ) { Text("Criar e adicionar") }
             } else {
