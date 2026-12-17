@@ -111,7 +111,7 @@ internal fun LyricsPanel(
 }
 
 @Composable
-private fun SyncedLyrics(
+internal fun SyncedLyrics(
     lines: List<LyricLine>,
     settings: AppSettings,
     positionMs: Long,

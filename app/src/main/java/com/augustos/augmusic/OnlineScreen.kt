@@ -23,11 +23,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -45,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -52,7 +62,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+
+private val EXPLORE = listOf("Pop", "Rock", "Funk", "Sertanejo", "Hip Hop", "Eletrônica", "MPB", "Lo-fi", "Treino", "Relax", "Pagode", "Reggaeton")
 
 @Composable
 private fun fieldColors() = OutlinedTextFieldDefaults.colors(
@@ -63,22 +77,19 @@ private fun fieldColors() = OutlinedTextFieldDefaults.colors(
 
 private class LoadState(val tracks: List<OnlineTrack>, val loading: Boolean, val error: String?)
 
-/** Carrega uma lista (com cache de 20 min quando [cacheKey] é informado). */
 @Composable
-private fun rememberLoad(vararg keys: Any?, cacheKey: String?, loader: suspend () -> Result<List<OnlineTrack>>): LoadState {
-    val cached = cacheKey?.let { OnlineCache.get(it) }
-    var st by remember(*keys) { mutableStateOf(LoadState(cached ?: emptyList(), cached == null, null)) }
+private fun rememberLoad(vararg keys: Any?, loader: suspend () -> Result<List<OnlineTrack>>): LoadState {
+    var st by remember(*keys) { mutableStateOf(LoadState(emptyList(), true, null)) }
     LaunchedEffect(*keys) {
-        if (cached != null) return@LaunchedEffect
         loader()
-            .onSuccess { list -> cacheKey?.let { OnlineCache.put(it, list) }; st = LoadState(list, false, null) }
+            .onSuccess { list -> st = LoadState(list, false, null) }
             .onFailure { e -> st = LoadState(emptyList(), false, e.message ?: "Falha ao carregar.") }
     }
     return st
 }
 
 @Composable
-private fun OnlineHeader(vm: MainViewModel, title: String, subtitle: String, onChangeMode: () -> Unit) {
+private fun OnlineHeader(title: String, subtitle: String, onChangeMode: () -> Unit) {
     val c = WC
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, top = 4.dp)) {
         Column(Modifier.weight(1f)) {
@@ -86,9 +97,9 @@ private fun OnlineHeader(vm: MainViewModel, title: String, subtitle: String, onC
             Text(subtitle, color = c.muted, fontSize = 15.sp)
         }
         GlassButton(onClick = onChangeMode, prominent = false) {
-            Icon(Icons.Default.Cloud, null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.PhoneAndroid, null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(if (vm.onlineProvider == "spotify") "Spotify" else "YouTube")
+            Text("Modo")
         }
     }
 }
@@ -108,49 +119,19 @@ private fun OnlineMessage(vm: MainViewModel) {
 }
 
 @Composable
-private fun SetupCard(title: String, body: String, content: @Composable () -> Unit) {
+private fun YoutubeKeyCard(vm: MainViewModel) {
     val c = WC
+    var keyInput by remember { mutableStateOf(vm.youtubeKey) }
     Column(
         Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(30.dp))
             .background(c.surface.copy(alpha = if (c.dark) 0.85f else 0.95f)).padding(20.dp)
     ) {
-        Text(title, color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(body, color = c.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
-        content()
-    }
-}
-
-@Composable
-private fun SpotifyLoginCard(vm: MainViewModel) {
-    val context = LocalContext.current
-    var idInput by remember { mutableStateOf(vm.spotifyClientId) }
-    val embedded = BuildConfig.SPOTIFY_CLIENT_ID.isNotBlank()
-    SetupCard(
-        "Entrar no Spotify",
-        if (embedded) "Toque para entrar com a sua conta Spotify (login oficial, no navegador). O WMusic nunca vê a sua senha."
-        else "Login oficial do Spotify (no navegador). Informe o Client ID do app criado em developer.spotify.com " +
-            "e cadastre este Redirect URI nele:\n${SpotifyApi.REDIRECT}\n(Quem compila o app pode embutir o Client ID para ninguém precisar digitar.)"
-    ) {
-        if (!embedded) {
-            OutlinedTextField(
-                value = idInput, onValueChange = { idInput = it; vm.saveSpotifyClientId(it) },
-                singleLine = true, label = { Text("Client ID") }, shape = RoundedCornerShape(22.dp),
-                colors = fieldColors(), modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(12.dp))
-        }
-        GlassButton(onClick = { vm.startSpotifyLogin(context) }, modifier = Modifier.fillMaxWidth()) { Text("Entrar com o Spotify") }
-    }
-}
-
-@Composable
-private fun YoutubeKeyCard(vm: MainViewModel) {
-    var keyInput by remember { mutableStateOf(vm.youtubeKey) }
-    SetupCard(
-        "Chave da API do YouTube",
-        "A busca usa a YouTube Data API oficial. Quem compila o app pode embutir a chave (YOUTUBE_API_KEY) para ninguém precisar digitar. " +
-            "Sem isso, cole aqui uma chave gratuita do Google Cloud Console (YouTube Data API v3)."
-    ) {
+        Text("Chave da API do YouTube", color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "A busca usa a YouTube Data API oficial. Quem compila o app pode embutir a chave (YOUTUBE_API_KEY) para ninguém digitar. " +
+                "Sem isso, cole uma chave gratuita do Google Cloud Console (YouTube Data API v3). Ela fica cifrada neste aparelho.",
+            color = c.muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
+        )
         OutlinedTextField(
             value = keyInput, onValueChange = { keyInput = it }, singleLine = true, label = { Text("Chave de API") },
             shape = RoundedCornerShape(22.dp), colors = fieldColors(), modifier = Modifier.fillMaxWidth()
@@ -161,86 +142,150 @@ private fun YoutubeKeyCard(vm: MainViewModel) {
 }
 
 @Composable
-private fun OnlineTrackRow(t: OnlineTrack, fav: Boolean, onPlay: () -> Unit, onFav: () -> Unit) {
+private fun OnlineTrackRow(t: OnlineTrack, fav: Boolean, subtitleExtra: String? = null, onPlay: () -> Unit, onFav: () -> Unit, onMore: () -> Unit) {
     val c = WC
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onPlay).padding(vertical = 6.dp, horizontal = 4.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onPlay).padding(vertical = 5.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RemoteImage(t.imageUrl, 58.dp, 16.dp)
-        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(t.title, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" · "),
+                listOfNotNull(t.artist.takeIf { it.isNotBlank() }, t.durationMs.takeIf { it > 0L }?.let { formatDuration(it) }, subtitleExtra).joinToString(" · "),
                 color = c.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
-        if (t.durationMs > 0L) Text(formatDuration(t.durationMs), color = c.muted, fontSize = 13.sp)
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onFav), contentAlignment = Alignment.Center) {
-            Icon(
-                if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                if (fav) "Remover das salvas" else "Salvar",
-                tint = if (fav) c.accent else c.muted, modifier = Modifier.size(22.dp)
-            )
+        Box(Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onFav), contentAlignment = Alignment.Center) {
+            Icon(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (fav) "Remover das salvas" else "Salvar", tint = if (fav) c.accent else c.muted, modifier = Modifier.size(21.dp))
+        }
+        Box(Modifier.size(42.dp).clip(CircleShape).clickable(onClick = onMore), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.MoreVert, "Mais opções", tint = c.muted, modifier = Modifier.size(21.dp))
         }
     }
 }
 
-
 @Composable
-private fun TrackSection(vm: MainViewModel, title: String, st: LoadState, limit: Int = 10) {
+private fun SheetAction(icon: ImageVector, label: String, destructive: Boolean = false, onClick: () -> Unit) {
+    val c = WC
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(vertical = 14.dp, horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = if (destructive) c.danger else c.accentFg)
+        Spacer(Modifier.width(16.dp))
+        Text(label, color = if (destructive) c.danger else c.text, fontSize = 17.sp)
+    }
+}
+
+/** Ações de uma faixa (fila, playlist, abrir no app). [extra] adiciona uma ação própria da tela (ex.: tirar da playlist). */
+@Composable
+private fun OnlineTrackSheet(vm: MainViewModel, t: OnlineTrack, extraLabel: String? = null, onExtra: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val c = WC
     val context = LocalContext.current
-    Text(title, color = c.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 22.dp, bottom = 6.dp))
-    if (st.loading) Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent, modifier = Modifier.size(28.dp)) }
-    st.error?.let { Text(it, color = c.danger, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp)) }
-    val list = st.tracks.take(limit)
-    list.forEachIndexed { i, t ->
-        OnlineTrackRow(t, vm.isOnlineFav(t), onPlay = { vm.playOnline(context, st.tracks, i) }, onFav = { vm.toggleOnlineFav(t) })
+    var addOpen by remember { mutableStateOf(false) }
+    if (addOpen) { AddToPlaylistSheet(vm, t) { addOpen = false; onDismiss() }; return }
+    GlassModalSheet(onDismiss = onDismiss, skipPartiallyExpanded = false) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
+                RemoteImage(t.imageUrl, 62.dp, 18.dp)
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text(t.title, color = c.text, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(t.artist, color = c.muted, fontSize = 14.sp, maxLines = 1)
+                }
+            }
+            SheetAction(Icons.Default.QueueMusic, "Tocar a seguir") { vm.ytPlayNext(t); context.toast("Vai tocar a seguir"); onDismiss() }
+            SheetAction(Icons.Default.Add, "Adicionar à fila") { vm.ytEnqueue(t); context.toast("Adicionada à fila"); onDismiss() }
+            SheetAction(Icons.Default.PlaylistAdd, "Adicionar à playlist") { addOpen = true }
+            SheetAction(Icons.Default.PlayArrow, "Abrir no YouTube Music") { openOnlineTrack(context, t); onDismiss() }
+            if (extraLabel != null && onExtra != null) SheetAction(Icons.Default.Delete, extraLabel, destructive = true) { onExtra(); onDismiss() }
+        }
     }
+}
+
+@Composable
+private fun PlayAllRow(list: List<OnlineTrack>, vm: MainViewModel) {
+    if (list.isEmpty()) return
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        GlassButton(onClick = { vm.playOnline(list, 0) }, modifier = Modifier.weight(1f)) {
+            Icon(Icons.Default.PlayArrow, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Tocar")
+        }
+        GlassButton(onClick = { vm.playOnline(list.shuffled(), 0) }, prominent = false, modifier = Modifier.weight(1f)) {
+            Icon(Icons.Default.Shuffle, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Aleatório")
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(text, color = WC.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 22.dp, bottom = 6.dp))
 }
 
 // ------------------------------------------------------------------ Início online
 
 @Composable
-internal fun OnlineHome(vm: MainViewModel, onChangeMode: () -> Unit) {
-    val spotify = vm.onlineProvider == "spotify"
+internal fun OnlineHome(vm: MainViewModel, onChangeMode: () -> Unit, onOpenSearch: (String) -> Unit) {
+    val c = WC
     val bottomInset = LocalBottomInset.current
-    val needLogin = spotify && !vm.spotifyConnected
-    val needKey = !spotify && vm.ytKey.isBlank()
+    val needKey = vm.ytKey.isBlank()
+    var sheet by remember { mutableStateOf<OnlineTrack?>(null) }
+    val region = remember { Locale.getDefault().country.ifBlank { "BR" } }
+
+    val recent = remember(vm.onlineHistory) { vm.onlineHistory.map { it.track }.distinctBy { it.id }.take(12) }
+    val top = remember(vm.onlineHistory) {
+        vm.onlineHistory.groupBy { it.track.id }.entries.sortedByDescending { it.value.size }.take(10).map { it.value.first().track }
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp + bottomInset)
     ) {
-        item {
-            OnlineHeader(
-                vm, if (spotify) "Spotify" else "YouTube Music",
-                if (spotify) (if (vm.spotifyConnected) "Conectado${vm.spotifyUser?.let { " como $it" } ?: ""}" else "Entre para ver sua música") else "Em alta e busca · sem login",
-                onChangeMode
-            )
-        }
+        item { OnlineHeader("Início", "YouTube Music · sem login", onChangeMode) }
         item { OnlineMessage(vm) }
-        if (needLogin) { item { SpotifyLoginCard(vm) }; return@LazyColumn }
-        if (needKey) { item { YoutubeKeyCard(vm) }; return@LazyColumn }
+        if (needKey) item { YoutubeKeyCard(vm) }
 
-        if (spotify) {
+        if (recent.isNotEmpty()) {
+            item { SectionLabel("Tocadas recentemente") }
+            itemsIndexed(recent.take(6), key = { i, t -> "r_${t.id}_$i" }) { i, t ->
+                OnlineTrackRow(t, vm.isOnlineFav(t), onPlay = { vm.playOnline(recent, i) }, onFav = { vm.toggleOnlineFav(t) }, onMore = { sheet = t })
+            }
+        }
+        if (top.size >= 3) {
+            item { SectionLabel("Suas mais ouvidas") }
+            itemsIndexed(top.take(5), key = { i, t -> "t_${t.id}_$i" }) { i, t ->
+                OnlineTrackRow(t, vm.isOnlineFav(t), onPlay = { vm.playOnline(top, i) }, onFav = { vm.toggleOnlineFav(t) }, onMore = { sheet = t })
+            }
+        }
+        if (vm.onlineFavs.isNotEmpty()) {
+            item { SectionLabel("Suas salvas") }
+            itemsIndexed(vm.onlineFavs.take(4), key = { i, t -> "f_${t.id}_$i" }) { i, t ->
+                OnlineTrackRow(t, true, onPlay = { vm.playOnline(vm.onlineFavs, i) }, onFav = { vm.toggleOnlineFav(t) }, onMore = { sheet = t })
+            }
+        }
+        if (!needKey) {
             item {
-                val recent = rememberLoad(vm.spotifyConnected, cacheKey = "sp_recent") { vm.spotifyToken()?.let { SpotifyApi.recentlyPlayed(it) } ?: Result.failure<List<OnlineTrack>>(Exception("Entre no Spotify novamente.")) }
-                TrackSection(vm, "Tocadas recentemente", recent)
+                Column {
+                    SectionLabel("Explorar")
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        EXPLORE.forEach { g -> WChip(g, false, onClick = { onOpenSearch("$g músicas") }) }
+                    }
+                }
             }
             item {
-                val top = rememberLoad(vm.spotifyConnected, cacheKey = "sp_top") { vm.spotifyToken()?.let { SpotifyApi.topTracks(it) } ?: Result.failure<List<OnlineTrack>>(Exception("Entre no Spotify novamente.")) }
-                TrackSection(vm, "Suas mais ouvidas", top)
-            }
-        } else {
-            item {
-                val region = Locale.getDefault().country.ifBlank { "BR" }
-                val trending = rememberLoad(vm.ytKey, cacheKey = "yt_trending_$region") { YouTubeApi.trending(vm.ytKey, region) }
-                TrackSection(vm, "Em alta na música", trending, limit = 25)
+                val trending = rememberLoad(vm.ytKey, region) { YouTubeApi.trending(vm.ytKey, region) }
+                Column {
+                    SectionLabel("Em alta na música")
+                    if (trending.loading) Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent, modifier = Modifier.size(28.dp)) }
+                    trending.error?.let { Text(it, color = c.danger, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp)) }
+                    PlayAllRow(trending.tracks, vm)
+                    trending.tracks.forEachIndexed { i, t ->
+                        OnlineTrackRow(t, vm.isOnlineFav(t), onPlay = { vm.playOnline(trending.tracks, i) }, onFav = { vm.toggleOnlineFav(t) }, onMore = { sheet = t })
+                    }
+                }
             }
         }
     }
+    sheet?.let { OnlineTrackSheet(vm, it) { sheet = null } }
 }
 
 // ------------------------------------------------------------------ Pesquisa online
@@ -248,44 +293,40 @@ internal fun OnlineHome(vm: MainViewModel, onChangeMode: () -> Unit) {
 @Composable
 internal fun OnlineSearch(vm: MainViewModel, onChangeMode: () -> Unit) {
     val c = WC
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val spotify = vm.onlineProvider == "spotify"
     val bottomInset = LocalBottomInset.current
     var query by rememberSaveable { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var results by remember { mutableStateOf<List<OnlineTrack>>(emptyList()) }
-    var offset by remember { mutableStateOf(0) }
-    val needLogin = spotify && !vm.spotifyConnected
-    val needKey = !spotify && vm.ytKey.isBlank()
+    var sheet by remember { mutableStateOf<OnlineTrack?>(null) }
+    val needKey = vm.ytKey.isBlank()
 
-    fun run(more: Boolean) {
-        val q = query.trim()
-        if (q.isEmpty()) return
+    fun run(q: String) {
+        val text = q.trim()
+        if (text.isEmpty() || vm.ytKey.isBlank()) return
+        query = text
+        vm.addSearch(text)
         scope.launch {
             loading = true; error = null
-            val off = if (more) offset + 10 else 0
-            val r = if (spotify) {
-                val token = vm.spotifyToken()
-                if (token == null) Result.failure<List<OnlineTrack>>(Exception("Entre no Spotify novamente.")) else SpotifyApi.search(token, q, off)
-            } else YouTubeApi.search(vm.ytKey, q)
-            r.onSuccess { list ->
-                results = if (more) results + list else list
-                offset = off
-                if (results.isEmpty()) error = "Nenhum resultado para \"$q\"."
-            }.onFailure { error = it.message ?: "Falha na busca." }
+            YouTubeApi.search(vm.ytKey, text, musicOnly = vm.youtubeMode == "music")
+                .onSuccess { results = it; if (it.isEmpty()) error = "Nenhum resultado para \"$text\"." }
+                .onFailure { error = it.message ?: "Falha na busca." }
             loading = false
         }
+    }
+
+    // buscas pedidas por outras telas (ex.: gênero no Início)
+    LaunchedEffect(vm.pendingSearch) {
+        vm.pendingSearch?.let { q -> vm.pendingSearch = null; run(q) }
     }
 
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp + bottomInset)
     ) {
-        item { OnlineHeader(vm, "Pesquisar", if (spotify) "No catálogo do Spotify" else "No YouTube Music", onChangeMode) }
+        item { OnlineHeader("Pesquisar", "No YouTube Music", onChangeMode) }
         item { OnlineMessage(vm) }
-        if (needLogin) { item { SpotifyLoginCard(vm) }; return@LazyColumn }
         if (needKey) { item { YoutubeKeyCard(vm) }; return@LazyColumn }
         item {
             OutlinedTextField(
@@ -294,100 +335,164 @@ internal fun OnlineSearch(vm: MainViewModel, onChangeMode: () -> Unit) {
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = c.muted) },
                 shape = RoundedCornerShape(28.dp), colors = fieldColors(),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { run(false) }),
+                keyboardActions = KeyboardActions(onSearch = { run(query) }),
                 modifier = Modifier.fillMaxWidth().padding(top = 14.dp)
             )
         }
-        item { GlassButton(onClick = { run(false) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("Pesquisar") } }
+        item {
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                WChip("Músicas", vm.youtubeMode == "music", onClick = { vm.setYoutubeMode("music") })
+                WChip("Vídeos", vm.youtubeMode == "video", onClick = { vm.setYoutubeMode("video") })
+                Spacer(Modifier.weight(1f))
+                GlassButton(onClick = { run(query) }) { Text("Pesquisar") }
+            }
+        }
+        if (results.isEmpty() && !loading && vm.recentSearches.isNotEmpty()) {
+            item {
+                Column {
+                    Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.History, null, tint = c.muted, modifier = Modifier.size(20.dp))
+                        Text("Buscas recentes", color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                        Text("Limpar", color = c.accentFg, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { vm.clearSearches() }.padding(8.dp))
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        vm.recentSearches.forEach { q -> WChip(q, false, onClick = { run(q) }) }
+                    }
+                }
+            }
+        }
         if (loading) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent) } }
         error?.let { e -> item { Text(e, color = c.danger, fontSize = 14.sp, modifier = Modifier.padding(top = 16.dp, start = 6.dp)) } }
+        if (results.isNotEmpty()) item { PlayAllRow(results, vm) }
         itemsIndexed(results, key = { i, t -> "${t.key}_$i" }) { i, t ->
-            OnlineTrackRow(t, vm.isOnlineFav(t), onPlay = { vm.playOnline(context, results, i) }, onFav = { vm.toggleOnlineFav(t) })
-        }
-        if (spotify && results.isNotEmpty() && !loading) {
-            item { GlassButton(onClick = { run(true) }, prominent = false, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Mais resultados") } }
+            OnlineTrackRow(t, vm.isOnlineFav(t), onPlay = { vm.playOnline(results, i) }, onFav = { vm.toggleOnlineFav(t) }, onMore = { sheet = t })
         }
     }
+    sheet?.let { OnlineTrackSheet(vm, it) { sheet = null } }
 }
 
 // ------------------------------------------------------------------ Biblioteca online
 
 @Composable
+private fun NamePlaylistSheet(title: String, initial: String, confirm: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    val c = WC
+    var name by remember { mutableStateOf(initial) }
+    GlassModalSheet(onDismiss = onDismiss, skipPartiallyExpanded = true) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 26.dp)) {
+            Text(title, color = c.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp))
+            OutlinedTextField(
+                value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Nome") },
+                shape = RoundedCornerShape(22.dp), colors = fieldColors(), modifier = Modifier.fillMaxWidth()
+            )
+            GlassButton(onClick = { onConfirm(name); onDismiss() }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) { Text(confirm) }
+        }
+    }
+}
+
+@Composable
 internal fun OnlineLibrary(vm: MainViewModel, onChangeMode: () -> Unit) {
     val c = WC
-    val context = LocalContext.current
-    val spotify = vm.onlineProvider == "spotify"
     val bottomInset = LocalBottomInset.current
-    val tabs = if (spotify && vm.spotifyConnected) listOf("Curtidas", "Playlists", "Salvas") else listOf("Salvas")
+    val tabs = listOf("Salvas", "Playlists", "Histórico", "Mais tocadas")
     var tab by rememberSaveable { mutableStateOf("Salvas") }
-    if (tab !in tabs) tab = tabs.first()
-    var playlist by remember { mutableStateOf<OnlinePlaylist?>(null) }
-
-    val liked = if (tab == "Curtidas") rememberLoad(vm.spotifyConnected, tab, cacheKey = "sp_liked") { vm.spotifyToken()?.let { SpotifyApi.likedTracks(it) } ?: Result.failure<List<OnlineTrack>>(Exception("Entre no Spotify novamente.")) } else null
-    val lists = if (tab == "Playlists" && playlist == null) {
-        var st by remember { mutableStateOf<List<OnlinePlaylist>?>(null) }
-        var err by remember { mutableStateOf<String?>(null) }
-        LaunchedEffect(vm.spotifyConnected) {
-            val token = vm.spotifyToken()
-            if (token == null) err = "Entre no Spotify novamente." else SpotifyApi.playlists(token).onSuccess { st = it }.onFailure { err = it.message }
-        }
-        st to err
-    } else null
-    val plItems = playlist?.let { pl ->
-        rememberLoad(pl.id, cacheKey = "sp_pl_${pl.id}") { vm.spotifyToken()?.let { SpotifyApi.playlistItems(it, pl.id) } ?: Result.failure<List<OnlineTrack>>(Exception("Entre no Spotify novamente.")) }
+    var openId by rememberSaveable { mutableStateOf<String?>(null) }
+    var sheet by remember { mutableStateOf<OnlineTrack?>(null) }
+    var sheetRemove by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    val dateFmt = remember { SimpleDateFormat("dd/MM HH:mm", Locale.forLanguageTag("pt-BR")) }
+    val curList = vm.onlinePlaylists.firstOrNull { it.id == openId }
+    val counts = remember(vm.onlineHistory) {
+        vm.onlineHistory.groupBy { it.track.id }.entries.sortedByDescending { it.value.size }.map { it.value.first().track to it.value.size }
     }
 
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp + bottomInset)
     ) {
-        item { OnlineHeader(vm, "Biblioteca", if (spotify) "Spotify e suas salvas" else "Suas músicas salvas", onChangeMode) }
+        item { OnlineHeader("Biblioteca", "Tudo guardado só neste aparelho", onChangeMode) }
         item { OnlineMessage(vm) }
-        if (tabs.size > 1) {
-            item {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    tabs.forEach { name -> WChip(name, tab == name, onClick = { tab = name; playlist = null }) }
-                }
+        item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                tabs.forEach { name -> WChip(name, tab == name, onClick = { tab = name; openId = null }) }
             }
         }
-        when {
-            tab == "Salvas" -> {
-                if (vm.onlineFavs.isEmpty()) {
-                    item { EmptyState(Icons.Default.FavoriteBorder, "Nada salvo ainda", "Toque no coração de uma música para guardá-la aqui.") }
-                }
+        when (tab) {
+            "Salvas" -> {
+                if (vm.onlineFavs.isEmpty()) item { EmptyState(Icons.Default.FavoriteBorder, "Nada salvo ainda", "Toque no coração de uma música para guardá-la aqui.") }
+                item { PlayAllRow(vm.onlineFavs, vm) }
                 itemsIndexed(vm.onlineFavs, key = { i, t -> "${t.key}_$i" }) { i, t ->
-                    OnlineTrackRow(t, true, onPlay = { vm.playOnline(context, vm.onlineFavs, i) }, onFav = { vm.toggleOnlineFav(t) })
+                    OnlineTrackRow(t, true, onPlay = { vm.playOnline(vm.onlineFavs, i) }, onFav = { vm.toggleOnlineFav(t) }, onMore = { sheet = t; sheetRemove = null })
                 }
             }
-            tab == "Curtidas" && liked != null -> {
-                item { TrackSection(vm, "Músicas curtidas", liked, limit = 50) }
-            }
-            tab == "Playlists" && playlist == null && lists != null -> {
-                lists.second?.let { e -> item { Text(e, color = c.danger, fontSize = 14.sp, modifier = Modifier.padding(top = 16.dp, start = 6.dp)) } }
-                if (lists.first == null && lists.second == null) item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = c.accent) } }
-                itemsIndexed(lists.first.orEmpty(), key = { i, p -> "${p.id}_$i" }) { _, p ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable { playlist = p }.padding(vertical = 6.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RemoteImage(p.imageUrl, 58.dp, 16.dp)
-                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                            Text(p.name, color = c.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${p.total} músicas", color = c.muted, fontSize = 13.sp)
+            "Playlists" -> {
+                if (curList == null) {
+                    item {
+                        GlassButton(onClick = { creating = true }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            Icon(Icons.Default.Add, null, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Nova playlist")
                         }
-                        Icon(Icons.Default.PlaylistPlay, null, tint = c.muted)
+                    }
+                    if (vm.onlinePlaylists.isEmpty()) item { EmptyState(Icons.Default.QueueMusic, "Nenhuma playlist", "Crie uma e adicione músicas pelo menu ⋮ de qualquer faixa.") }
+                    itemsIndexed(vm.onlinePlaylists, key = { _, p -> p.id }) { _, p ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable { openId = p.id }.padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)).background(c.container), contentAlignment = Alignment.Center) {
+                                if (p.tracks.isNotEmpty()) RemoteImage(p.tracks.first().imageUrl, 58.dp, 16.dp) else Icon(Icons.Default.QueueMusic, null, tint = c.onContainer)
+                            }
+                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                Text(p.name, color = c.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (p.tracks.size == 1) "1 faixa" else "${p.tracks.size} faixas", color = c.muted, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                } else {
+                    item {
+                      Column {
+                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("← Playlists", color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { openId = null }.padding(8.dp))
+                            Spacer(Modifier.weight(1f))
+                            GlassIconButton(onClick = { renaming = true }, icon = Icons.Default.Edit, contentDescription = "Renomear", size = 44.dp, iconSize = 22.dp)
+                            Spacer(Modifier.width(8.dp))
+                            GlassIconButton(onClick = { vm.deletePlaylist(curList.id); openId = null }, icon = Icons.Default.Delete, contentDescription = "Excluir playlist", size = 44.dp, iconSize = 22.dp)
+                        }
+                        Text(curList.name, color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
+                      }
+                    }
+                    if (curList.tracks.isEmpty()) item { EmptyState(Icons.Default.QueueMusic, "Playlist vazia", "Adicione músicas pelo menu ⋮ de qualquer faixa.") }
+                    item { PlayAllRow(curList.tracks, vm) }
+                    itemsIndexed(curList.tracks, key = { i, t -> "${t.key}_$i" }) { i, t ->
+                        OnlineTrackRow(t, vm.isOnlineFav(t), onPlay = { vm.playOnline(curList.tracks, i) }, onFav = { vm.toggleOnlineFav(t) },
+                            onMore = { sheet = t; sheetRemove = { vm.removeFromPlaylist(curList.id, t) } })
                     }
                 }
             }
-            tab == "Playlists" && playlist != null && plItems != null -> {
-                item {
+            "Histórico" -> {
+                if (vm.onlineHistory.isEmpty()) item { EmptyState(Icons.Default.History, "Sem histórico", "As músicas que você ouvir no modo Online aparecem aqui.") }
+                else item {
                     Text(
-                        "← ${playlist?.name ?: ""}", color = c.accent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 14.dp).clip(RoundedCornerShape(12.dp)).clickable { playlist = null }.padding(8.dp)
+                        "Limpar histórico", color = c.danger, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).clickable { vm.clearOnlineHistory() }.padding(8.dp)
                     )
                 }
-                item { TrackSection(vm, "", plItems, limit = 200) }
+                val tracks = vm.onlineHistory.map { it.track }
+                itemsIndexed(vm.onlineHistory.take(100), key = { i, h -> "${h.ts}_${h.track.id}_$i" }) { i, h ->
+                    OnlineTrackRow(h.track, vm.isOnlineFav(h.track), subtitleExtra = dateFmt.format(Date(h.ts)),
+                        onPlay = { vm.playOnline(tracks, i) }, onFav = { vm.toggleOnlineFav(h.track) }, onMore = { sheet = h.track; sheetRemove = null })
+                }
+            }
+            else -> {
+                if (counts.isEmpty()) item { EmptyState(Icons.Default.History, "Sem dados ainda", "Ouça músicas para montar o seu ranking.") }
+                val tracks = counts.map { it.first }
+                itemsIndexed(counts.take(50), key = { i, p -> "${p.first.id}_$i" }) { i, (t, n) ->
+                    OnlineTrackRow(t, vm.isOnlineFav(t), subtitleExtra = if (n == 1) "1 play" else "$n plays",
+                        onPlay = { vm.playOnline(tracks, i) }, onFav = { vm.toggleOnlineFav(t) }, onMore = { sheet = t; sheetRemove = null })
+                }
             }
         }
     }
+    sheet?.let { OnlineTrackSheet(vm, it, if (sheetRemove != null) "Tirar desta playlist" else null, sheetRemove) { sheet = null; sheetRemove = null } }
+    if (creating) NamePlaylistSheet("Nova playlist", "", "Criar", { n -> openId = vm.createPlaylist(n) }) { creating = false }
+    if (renaming && curList != null) NamePlaylistSheet("Renomear playlist", curList.name, "Salvar", { n -> vm.renamePlaylist(curList.id, n) }) { renaming = false }
 }

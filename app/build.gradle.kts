@@ -36,12 +36,11 @@ android {
         applicationId = "com.augustos.augmusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1250
-        versionName = "125.0.0"
+        versionCode = 1300
+        versionName = "130.0.0"
         // Metadado de compilação exibido em Configurações › Sobre.
         buildConfigField("String", "YOUTUBE_API_KEY", "\"${onlineSecret("YOUTUBE_API_KEY")}\"")
-        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"${onlineSecret("SPOTIFY_CLIENT_ID")}\"")
-        buildConfigField("String", "BUILD_DATE", "\"${LocalDate.now()}\"")
+                buildConfigField("String", "BUILD_DATE", "\"${LocalDate.now()}\"")
     }
 
     signingConfigs {

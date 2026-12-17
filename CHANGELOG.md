@@ -1,6 +1,33 @@
 # WMusic — Changelog
 
-## V125.0.0 (versionCode 1250) — modo Online completo
+## V130.0.0 (versionCode 1300) — modo Online só com YouTube, auditoria de segurança
+
+> Não compilado no ambiente de desenvolvimento (sem Android SDK) e **não testado** contra o YouTube de verdade.
+
+- **Spotify removido** do app (login, controle remoto, telas, permissões de retorno e Client ID). Ao atualizar, qualquer token ou dado do Spotify que a V55/V125
+  tenha deixado no aparelho é apagado automaticamente.
+- **Animação de troca de modo:** ao trocar Local ↔ Online, o app atual some atrás de um círculo que se expande, o logo do WMusic muda de modo
+  (ondas viram sinal, gira, ganha o anel) com ondas de sinal e o texto do modo; a nova tela aparece no fim.
+- **Online com tudo do local:** abas próprias Início · Pesquisar · Biblioteca.
+  - **Início:** tocadas recentemente, mais ouvidas, salvas, explorar por gênero e "Em alta na música".
+  - **Pesquisar:** músicas ou vídeos, buscas recentes, tocar tudo / aleatório.
+  - **Biblioteca:** Salvas, **Playlists** (criar, renomear, excluir, adicionar/tirar faixas), **Histórico** e **Mais tocadas**.
+  - **Player persistente:** mini player (vídeo + controles) e player completo (barra de progresso com busca, anterior/próxima, tocar/pausar, aleatório,
+    repetir fila/faixa, **fila editável**, tocar a seguir, **velocidade**, **temporizador**, **letra sincronizada** via LRCLIB, salvar, adicionar à playlist).
+    Avanço automático e pulo automático de vídeos que não permitem reprodução incorporada. O vídeo fica sempre visível (regra do YouTube).
+- **Privacidade e segurança:**
+  - Tudo pessoal (salvas, playlists, histórico, buscas) fica só neste aparelho em `files/online/`, **fora do backup** (`backup_rules.xml` e
+    `data_extraction_rules.xml`; antes o `allowBackup` levava o arquivo de preferências do modo online ao backup do Google).
+  - A chave de API digitada pelo usuário é **cifrada com o Android Keystore** (AES-256-GCM, `SecureStore`); a migração cifra a chave que a V55/V125 guardava em texto puro.
+  - `usesCleartextTraffic="false"`; WebView endurecido (sem acesso a arquivos, sem janelas, navegação limitada a domínios do YouTube).
+  - "Configurações > Modo Online": limpar histórico/buscas, limpar salvas, limpar dados do player e **apagar todos os dados do modo Online**.
+  - Chave do YouTube só por `BuildConfig`/secret (`YOUTUBE_API_KEY`), nunca no código; o workflow avisa se o secret não existir.
+- Erros da API do YouTube (cota, chave inválida, API desativada, chave restrita) agora têm mensagens claras; buscas e "em alta" têm cache de 20 min.
+- Versão: `versionCode 1300`, `versionName 130.0.0`; textos de versão do app e do workflow atualizados.
+- Sem download, sem extração de áudio e sem uso de dados de outras pessoas.
+- Observação: o YouTube pode pausar o áudio de players incorporados com a tela desligada; a reprodução vale com o app aberto.
+
+## V125.0.0 (versionCode 1250) — modo Online completo (o Spotify desta versão foi removido na V130)
 
 > Não compilado no ambiente de desenvolvimento (sem Android SDK) e não testado contra as APIs reais.
 
@@ -14,6 +41,7 @@
   com fila, anterior/próxima e avanço automático. O vídeo fica visível (regra do YouTube) e toca enquanto o painel está aberto.
 - **Salvas online:** coração em qualquer faixa (Spotify ou YouTube); lista guardada só no aparelho.
 - Cache de 20 minutos nas listas para poupar a cota da API do YouTube.
+- **Configurações > Modo Online:** liga/desliga o modo, escolhe o provedor, entra/sai do Spotify, campos de chave (só aparecem se não estiverem embutidas) e limpar salvas.
 - Sem download de músicas do Spotify/YouTube e sem extração de áudio: ver LEIA-ME-V125.
 
 ## V55.0.0 (versionCode 550) — modo Local / Online

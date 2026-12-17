@@ -219,7 +219,7 @@ private val CATEGORIES = listOf(
     Category("@signal", Icons.Default.GraphicEq, "Caminho do sinal", "Do arquivo até a saída de áudio", "Reprodução & UI", 0),
     Category("letras", Icons.Default.Subtitles, "Letras", "Pesquisa e exibição", "Reprodução & UI", 2),
     Category("behavior", Icons.Default.TouchApp, "Gestos e ações", "Toques e deslizes no player", "Reprodução & UI", 1),
-    Category("online", Icons.Default.Cloud, "Modo Online", "Spotify, YouTube Music, chaves e salvas", "Dados & Biblioteca", 1),
+    Category("online", Icons.Default.Cloud, "Modo Online", "YouTube Music, chave, salvas e privacidade", "Dados & Biblioteca", 1),
     Category("@stats", Icons.Default.BarChart, "Estatísticas de escuta", "Tops, histórico e Wrapped", "Dados & Biblioteca", 0),
     Category("biblioteca", Icons.Default.Folder, "Biblioteca e conteúdo", "Pastas, whitelist e blacklist", "Dados & Biblioteca", 1),
     Category("localizador", Icons.Default.MyLocation, "Localizador", "Onde estão suas músicas", "Dados & Biblioteca", 2),
@@ -978,7 +978,7 @@ private fun AboutPage(vm: MainViewModel, onBack: () -> Unit) {
             val code = info.versionCode.toString()
             name to code
         } catch (_: Exception) {
-            "22.2.0" to "22.2"
+            "130.0.0" to "1300"
         }
     }
     PageScaffold("Sobre", onBack) {
@@ -986,7 +986,7 @@ private fun AboutPage(vm: MainViewModel, onBack: () -> Unit) {
             Box(Modifier.size(92.dp).clip(RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) { CoverPlaceholder(Modifier.fillMaxSize()) }
             Spacer(Modifier.height(14.dp))
             Text("WMusic ${appVersionLabel(context)}", color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text("Reprodutor de músicas local", color = c.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text("Reprodutor local, com YouTube Music no modo Online", color = c.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
         Section("Versão") {
             InfoRow("Versão", versionName)
@@ -1019,12 +1019,11 @@ private fun InfoRow(label: String, value: String) {
 }
 
 
-// =================================================================== Modo Online (V125)
+// =================================================================== Modo Online (V130)
 @Composable
 private fun OnlinePage(vm: MainViewModel, onBack: () -> Unit) {
     val c = WC
     val context = LocalContext.current
-    var idInput by remember { mutableStateOf(vm.spotifyClientId) }
     var keyInput by remember { mutableStateOf(vm.youtubeKey) }
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = c.text, unfocusedTextColor = c.text, cursorColor = c.accent,
@@ -1034,46 +1033,38 @@ private fun OnlinePage(vm: MainViewModel, onBack: () -> Unit) {
     PageScaffold("Modo Online", onBack) {
         Section("Modo") {
             ToggleRow(
-                "Usar o modo Online", "Troca as abas locais por Início, Pesquisar e Biblioteca online (o logo do WMusic também alterna)",
+                "Usar o modo Online", "Troca as abas locais por Início, Pesquisar e Biblioteca do YouTube Music (o logo do WMusic também alterna)",
                 vm.onlineMode
-            ) { on -> vm.updateOnlineMode(on) }
-            ChoiceRow("Provedor", listOf("spotify" to "Spotify", "youtube" to "YouTube Music"), vm.onlineProvider) { v -> vm.updateOnlineProvider(v) }
-        }
-        Section("Spotify") {
-            InfoRow("Conta", if (vm.spotifyConnected) "Conectada${vm.spotifyUser?.let { " · $it" } ?: ""}" else "Não conectada")
-            if (BuildConfig.SPOTIFY_CLIENT_ID.isBlank()) {
-                OutlinedTextField(
-                    value = idInput, onValueChange = { idInput = it; vm.saveSpotifyClientId(it) },
-                    singleLine = true, label = { Text("Client ID") }, shape = RoundedCornerShape(22.dp), colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
-                )
-                Hint("Redirect URI a cadastrar no app do Spotify: ${SpotifyApi.REDIRECT}")
-            } else {
-                Hint("Client ID embutido no app. Basta entrar com a sua conta.")
-            }
-            if (vm.spotifyConnected) {
-                ActionRow(Icons.Default.Close, "Sair do Spotify", "Remove o acesso guardado neste aparelho", destructive = true) { vm.spotifyLogout() }
-            } else {
-                ActionRow(Icons.Default.Cloud, "Entrar com o Spotify", "Login oficial no navegador") { vm.startSpotifyLogin(context) }
-            }
-            Hint("O controle de reprodução exige Spotify Premium e o app do Spotify instalado.")
+            ) { on -> vm.setOnlineMode(on) }
         }
         Section("YouTube Music") {
+            ChoiceRow("Buscar por", listOf("music" to "Músicas", "video" to "Vídeos"), vm.youtubeMode) { v -> vm.setYoutubeMode(v) }
             if (BuildConfig.YOUTUBE_API_KEY.isBlank()) {
                 OutlinedTextField(
                     value = keyInput, onValueChange = { keyInput = it; vm.saveYoutubeKey(it) },
                     singleLine = true, label = { Text("Chave da YouTube Data API v3") }, shape = RoundedCornerShape(22.dp), colors = fieldColors,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
                 )
-                Hint("Sem login. A chave é gratuita (Google Cloud Console). Quem compila o app pode embutir a chave para ninguém precisar digitar.")
+                Hint("Sem login. A chave é gratuita (Google Cloud Console) e fica cifrada neste aparelho. Quem compila o app pode embutir a chave para ninguém precisar digitar.")
             } else {
-                Hint("Chave da API embutida no app. Sem login.")
+                Hint("Chave da API embutida no app. Sem login. A cota diária da chave é dividida entre todos os usuários do app.")
+            }
+            ActionRow(Icons.Default.Close, "Limpar dados do player do YouTube", "Cookies e armazenamento do player incorporado") {
+                vm.clearWebViewData(); context.toast("Dados do player apagados")
             }
         }
-        Section("Dados") {
-            InfoRow("Músicas salvas online", vm.onlineFavs.size.toString())
-            ActionRow(Icons.Default.Close, "Limpar salvas online", "Apaga a lista guardada neste aparelho", destructive = true) { vm.clearOnlineFavs() }
-            Hint("Tokens e chaves ficam num arquivo privado do app e não entram no backup.")
+        Section("Dados e privacidade") {
+            InfoRow("Músicas salvas", vm.onlineFavs.size.toString())
+            InfoRow("Playlists", vm.onlinePlaylists.size.toString())
+            InfoRow("Reproduções no histórico", vm.onlineHistory.size.toString())
+            ActionRow(Icons.Default.Close, "Limpar histórico e buscas", "Apaga o histórico de reprodução e as buscas recentes", destructive = true) {
+                vm.clearOnlineHistory(); vm.clearSearches()
+            }
+            ActionRow(Icons.Default.Close, "Limpar salvas online", "Apaga a lista de músicas salvas", destructive = true) { vm.clearOnlineFavs() }
+            ActionRow(Icons.Default.Close, "Apagar todos os dados do modo Online", "Salvas, playlists, histórico, buscas, chave digitada, caches e dados do player; volta ao modo Local", destructive = true) {
+                vm.wipeOnlineData(); context.toast("Dados do modo Online apagados")
+            }
+            Hint("Tudo fica neste aparelho, num diretório privado do app e fora do backup. Não há contas, login nem envio de dados pessoais; a chave digitada fica cifrada (Android Keystore).")
         }
     }
 }

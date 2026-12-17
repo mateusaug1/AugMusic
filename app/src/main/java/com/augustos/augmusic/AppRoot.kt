@@ -207,19 +207,43 @@ internal fun AugMusicApp(
         if (nav.destination in listOf("home", "stats", "library", "online_search", "online_library")) lastTab = nav.destination
     }
 
-    // modo Online substitui o conteúdo local: volta ao início e pausa o player local
+    // ---------------- modo Online (V130): YouTube, player único e persistente
+    val yt = remember { YtHost(context, vm) }
+    DisposableEffect(Unit) { onDispose { yt.destroy() } }
+    var showOnlineFull by remember { mutableStateOf(false) }
+
+    // modo Online substitui o conteúdo local: volta ao início, pausa o player local e, ao sair, encerra o player online
     LaunchedEffect(vm.onlineMode) {
         showFull = false
+        showOnlineFull = false
         if (nav.destination != "settings") nav.select("home")
-        if (vm.onlineMode) controller?.pause()
+        if (vm.onlineMode) controller?.pause() else vm.closeYt()
     }
-    // acompanha o que toca no app do Spotify enquanto o controle remoto está visível
-    LaunchedEffect(vm.onlineMode, vm.onlineProvider, vm.spotifyConnected, vm.spotifyLast) {
-        if (!vm.onlineMode || vm.onlineProvider != "spotify" || !vm.spotifyConnected || vm.spotifyLast == null) return@LaunchedEffect
-        while (true) {
-            vm.refreshSpotifyState()
-            delay(4000)
+    LaunchedEffect(vm.ytCurrent?.id) { vm.ytCurrent?.let { yt.load(it.id) } }
+    LaunchedEffect(vm.ytRestartTick) { if (vm.ytRestartTick > 0) yt.restart() }
+    LaunchedEffect(vm.ytOpen) { if (!vm.ytOpen) { yt.stop(); showOnlineFull = false } }
+    // vídeo bloqueado para incorporação ou com erro: pula para a próxima da fila
+    LaunchedEffect(yt.error) {
+        if (yt.error != null) {
+            delay(2200)
+            if (vm.ytIndex < vm.ytQueue.lastIndex) vm.ytAdvance(auto = false)
         }
+    }
+    // temporizador de sono
+    LaunchedEffect(vm.sleepAtMs) {
+        val at = vm.sleepAtMs
+        if (at > 0L) {
+            delay((at - System.currentTimeMillis()).coerceAtLeast(0L))
+            yt.pause()
+            vm.sleepAtMs = 0L
+        }
+    }
+    // animação de troca de modo (Local <-> Online)
+    var modeAnim by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(modeAnim) {
+        val target = modeAnim ?: return@LaunchedEffect
+        delay(650)                  // o conteúdo troca por trás da animação
+        vm.setOnlineMode(target)
     }
 
     // ---------------- foto de perfil
@@ -228,7 +252,7 @@ internal fun AugMusicApp(
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            vm.updateProfilePhoto(uri.toString())
+            vm.setProfilePhoto(uri.toString())
         }
     }
 
@@ -467,7 +491,7 @@ internal fun AugMusicApp(
         )
     }
 
-    BackHandler(enabled = nav.canGoBack && !showFull && !showWrapped) { nav.back() }
+    BackHandler(enabled = nav.canGoBack && !showFull && !showWrapped && !showOnlineFull) { nav.back() }
 
     // ===================================================================== layout (Liquid Glass)
 
@@ -478,7 +502,7 @@ internal fun AugMusicApp(
     // Enquanto há painel/diálogo aberto o app atrás é desfocado (Android 12+), como nos sheets do iOS 26.
     val anyModal = menuTrack != null || detailsTrack != null || editingTrack != null || deleteCandidate != null ||
         playlistToDelete != null || showCreatePlaylist || showAddToPlaylist || showSort || showQueue ||
-        showLyricsOptions || showLyricsProvider || showTimer || showSpeed || showEqualizer || showQuick || showSignal || showMode || vm.ytOpen
+        showLyricsOptions || showLyricsProvider || showTimer || showSpeed || showEqualizer || showQuick || showSignal || showMode
     val modalBlur by animateDpAsState(
         targetValue = if (anyModal && GLASS_BLUR_SUPPORTED) 16.dp else 0.dp,
         animationSpec = tween(280), label = "modalBlur"
@@ -527,7 +551,10 @@ internal fun AugMusicApp(
                             when {
                                 vm.onlineMode && dest == "online_search" -> OnlineSearch(vm, onChangeMode = { showMode = true })
                                 vm.onlineMode && dest == "online_library" -> OnlineLibrary(vm, onChangeMode = { showMode = true })
-                                vm.onlineMode && dest == "home" -> OnlineHome(vm, onChangeMode = { showMode = true })
+                                vm.onlineMode && dest == "home" -> OnlineHome(
+                                    vm, onChangeMode = { showMode = true },
+                                    onOpenSearch = { q -> vm.pendingSearch = q; nav.select("online_search") }
+                                )
                                 else -> when (dest) {
                                 "library" -> LibraryScreen(
                                     data = data, vm = vm, nav = nav, ps = ps, actions = actions,
@@ -564,8 +591,8 @@ internal fun AugMusicApp(
                         .navigationBarsPadding()
                 ) {
                     val mini = currentTrack
-                    if (vm.onlineMode && vm.onlineProvider == "spotify" && vm.spotifyConnected) {
-                        SpotifyRemoteBar(vm)
+                    if (vm.onlineMode && vm.ytOpen && !showOnlineFull) {
+                        OnlineMiniPlayer(yt, vm, videoVisible = true, onExpand = { showOnlineFull = true })
                     }
                     if (!vm.onlineMode && settings.miniEnabled && mini != null) {
                         MiniPlayer(
@@ -647,6 +674,20 @@ internal fun AugMusicApp(
                         onGesture = { handleGesture(it) }
                     )
                 }
+            }
+
+            // Player online em tela cheia (mesmo WebView do mini player)
+            AnimatedVisibility(
+                visible = showOnlineFull && vm.ytOpen,
+                enter = slideInVertically(tween(340)) { it } + fadeIn(tween(220)),
+                exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(180))
+            ) {
+                OnlineFullPlayer(yt, vm, onClose = { showOnlineFull = false })
+            }
+
+            // Animação de troca de modo
+            modeAnim?.let { target ->
+                ModeTransitionOverlay(toOnline = target, onFinished = { modeAnim = null })
             }
 
             // Wrapped: história em telas (sobreposição)
@@ -908,15 +949,20 @@ internal fun AugMusicApp(
     }
     if (showQueue) QueueSheet(ps = ps, controller = controller, onDismiss = { showQueue = false })
 
-    if (showMode) ModeSheet(vm = vm, onDismiss = { showMode = false })
-    if (vm.ytOpen) YouTubePlayerSheet(vm = vm, onDismiss = { vm.closeYt() })
+    if (showMode) {
+        ModeSheet(
+            online = vm.onlineMode,
+            onSwitch = { target -> if (target != vm.onlineMode && modeAnim == null) modeAnim = target },
+            onDismiss = { showMode = false }
+        )
+    }
 
     if (showQuick) {
         QuickActionsSheet(
             photoUri = vm.profilePhoto,
             year = remember { Calendar.getInstance().get(Calendar.YEAR) },
             onChangePhoto = { photoPicker.launch(arrayOf("image/*")) },
-            onResetPhoto = { vm.updateProfilePhoto(null) },
+            onResetPhoto = { vm.setProfilePhoto(null) },
             onWrapped = { showQuick = false; showWrapped = true },
             onSettings = { showQuick = false; nav.openSettings(null) },
             onStats = { showQuick = false; nav.openStats() },

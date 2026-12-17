@@ -60,9 +60,7 @@ class MainActivity : ComponentActivity() {
     private fun handleViewIntent(i: Intent?) {
         if (i?.action != Intent.ACTION_VIEW) return
         val data = i.data ?: return
-        // retorno do login oficial do Spotify (wmusic://spotify-callback?code=...)
-        if (data.scheme == "wmusic" && data.host == "spotify-callback") vm.handleSpotifyCallback(data)
-        else openUriState.value = data
+        openUriState.value = data
     }
 
     override fun onStart() {

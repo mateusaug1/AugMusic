@@ -73,192 +73,213 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) { playStore.append(e) }
     }
 
-    // ---- modo online (V55)
+    // ---- modo online (V130): só YouTube; tudo pessoal fica neste aparelho
     private val onlineStore = OnlineStore(application)
+    private val libStore = OnlineLibraryStore(application)
+
     var onlineMode by mutableStateOf(onlineStore.online)
         private set
-    var onlineProvider by mutableStateOf(onlineStore.provider)
-        private set
-    var spotifyClientId by mutableStateOf(onlineStore.spotifyClientId)
+    var youtubeMode by mutableStateOf(onlineStore.youtubeMode)
         private set
     var youtubeKey by mutableStateOf(onlineStore.youtubeKey)
         private set
-    var spotifyUser by mutableStateOf(onlineStore.spotifyName)
-        private set
-    var spotifyConnected by mutableStateOf(!onlineStore.spotifyRefresh.isNullOrBlank())
-        private set
     var onlineMessage by mutableStateOf<String?>(null)
+    /** Busca pedida de outra tela (ex.: toque num gênero no Início); a tela de Pesquisa consome. */
+    var pendingSearch by mutableStateOf<String?>(null)
 
-    /** Chaves embutidas no build (BuildConfig) têm prioridade; senão vale a digitada pelo usuário. */
+    /** A chave embutida no build (BuildConfig) tem prioridade; senão vale a digitada pelo usuário. */
     val ytKey: String get() = BuildConfig.YOUTUBE_API_KEY.ifBlank { youtubeKey }
-    val spClientId: String get() = BuildConfig.SPOTIFY_CLIENT_ID.ifBlank { spotifyClientId }
-    val keysEmbedded: Boolean get() = BuildConfig.YOUTUBE_API_KEY.isNotBlank() && BuildConfig.SPOTIFY_CLIENT_ID.isNotBlank()
 
-    // ---- favoritas online
-    private val onlineFavStore = OnlineFavorites(application)
+    fun setOnlineMode(on: Boolean) { onlineStore.online = on; onlineMode = on }
+    fun setYoutubeMode(m: String) { onlineStore.youtubeMode = m; youtubeMode = m }
+    fun saveYoutubeKey(key: String) { onlineStore.youtubeKey = key; youtubeKey = onlineStore.youtubeKey }
+
+    // ---- biblioteca online (salvas, playlists, histórico, buscas)
     var onlineFavs by mutableStateOf<List<OnlineTrack>>(emptyList())
         private set
+    var onlinePlaylists by mutableStateOf<List<OnlinePlaylist>>(emptyList())
+        private set
+    var onlineHistory by mutableStateOf<List<OnlineHistoryItem>>(emptyList())
+        private set
+    var recentSearches by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    init {
+        viewModelScope.launch {
+            onlineFavs = withContext(Dispatchers.IO) { libStore.loadFavs() }
+            onlinePlaylists = withContext(Dispatchers.IO) { libStore.loadPlaylists() }
+            onlineHistory = withContext(Dispatchers.IO) { libStore.loadHistory() }
+            recentSearches = withContext(Dispatchers.IO) { libStore.loadSearches() }
+        }
+    }
+
     fun isOnlineFav(t: OnlineTrack) = onlineFavs.any { it.key == t.key }
+
     fun toggleOnlineFav(t: OnlineTrack) {
         val next = if (isOnlineFav(t)) onlineFavs.filterNot { it.key == t.key } else listOf(t) + onlineFavs
         onlineFavs = next
-        viewModelScope.launch(Dispatchers.IO) { onlineFavStore.save(next) }
-    }
-    init {
-        viewModelScope.launch {
-            val loaded = withContext(Dispatchers.IO) { onlineFavStore.load() }
-            if (onlineFavs.isEmpty()) onlineFavs = loaded
-        }
-    }
-
-    // ---- player online: YouTube (dentro do app, pelo player oficial incorporado) e Spotify (controle remoto)
-    var ytQueue by mutableStateOf<List<OnlineTrack>>(emptyList())
-        private set
-    var ytIndex by mutableIntStateOf(0)
-        private set
-    val ytOpen: Boolean get() = ytQueue.isNotEmpty()
-    var spotifyNow by mutableStateOf<SpotifyNow?>(null)
-        private set
-    var spotifyLast by mutableStateOf<OnlineTrack?>(null)
-        private set
-
-    fun playOnline(context: android.content.Context, queue: List<OnlineTrack>, index: Int) {
-        val t = queue.getOrNull(index) ?: return
-        if (t.provider == "youtube") {
-            ytQueue = queue.filter { it.provider == "youtube" }
-            ytIndex = ytQueue.indexOfFirst { it.id == t.id }.coerceAtLeast(0)
-        } else {
-            val uris = queue.drop(index).filter { it.provider == "spotify" }.take(30).map { it.appUri }
-            spotifyLast = t
-            viewModelScope.launch {
-                val token = spotifyToken()
-                if (token == null) { onlineMessage = "Entre no Spotify novamente."; return@launch }
-                var r = SpotifyPlayer.play(token, uris)
-                if (r.isFailure && r.exceptionOrNull()?.message?.contains("Nenhum aparelho") == true) {
-                    // acorda o app do Spotify e tenta de novo
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("spotify:"))
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
-                    kotlinx.coroutines.delay(2500)
-                    r = SpotifyPlayer.play(token, uris)
-                }
-                r.onFailure { onlineMessage = it.message }
-                refreshSpotifyState()
-            }
-        }
+        viewModelScope.launch(Dispatchers.IO) { libStore.saveFavs(next) }
     }
 
     fun clearOnlineFavs() {
         onlineFavs = emptyList()
-        viewModelScope.launch(Dispatchers.IO) { onlineFavStore.save(emptyList()) }
+        viewModelScope.launch(Dispatchers.IO) { libStore.saveFavs(emptyList()) }
     }
 
-    fun ytStep(delta: Int) {
-        if (ytQueue.isEmpty()) return
-        ytIndex = (ytIndex + delta).coerceIn(0, ytQueue.lastIndex)
+    private fun persistPlaylists(list: List<OnlinePlaylist>) {
+        onlinePlaylists = list
+        viewModelScope.launch(Dispatchers.IO) { libStore.savePlaylists(list) }
     }
+
+    fun createPlaylist(name: String, first: OnlineTrack? = null): String {
+        val id = System.currentTimeMillis().toString(36)
+        val n = name.trim().ifBlank { "Nova playlist" }
+        persistPlaylists(onlinePlaylists + OnlinePlaylist(id, n, listOfNotNull(first)))
+        return id
+    }
+
+    fun renamePlaylist(id: String, name: String) {
+        val n = name.trim().ifBlank { return }
+        persistPlaylists(onlinePlaylists.map { if (it.id == id) OnlinePlaylist(it.id, n, it.tracks) else it })
+    }
+
+    fun deletePlaylist(id: String) { persistPlaylists(onlinePlaylists.filterNot { it.id == id }) }
+
+    fun addToPlaylist(id: String, t: OnlineTrack) {
+        persistPlaylists(onlinePlaylists.map { p ->
+            if (p.id == id && p.tracks.none { it.key == t.key }) OnlinePlaylist(p.id, p.name, p.tracks + t) else p
+        })
+    }
+
+    fun removeFromPlaylist(id: String, t: OnlineTrack) {
+        persistPlaylists(onlinePlaylists.map { p -> if (p.id == id) OnlinePlaylist(p.id, p.name, p.tracks.filterNot { it.key == t.key }) else p })
+    }
+
+    fun addSearch(q: String) {
+        val clean = q.trim()
+        if (clean.isEmpty()) return
+        val next = (listOf(clean) + recentSearches.filterNot { it.equals(clean, ignoreCase = true) }).take(12)
+        recentSearches = next
+        viewModelScope.launch(Dispatchers.IO) { libStore.saveSearches(next) }
+    }
+
+    fun clearSearches() {
+        recentSearches = emptyList()
+        viewModelScope.launch(Dispatchers.IO) { libStore.saveSearches(emptyList()) }
+    }
+
+    fun clearOnlineHistory() {
+        onlineHistory = emptyList()
+        viewModelScope.launch(Dispatchers.IO) { libStore.saveHistory(emptyList()) }
+    }
+
+    // ---- fila e reprodução (player do YouTube incorporado, ver YtHost)
+    var ytQueue by mutableStateOf<List<OnlineTrack>>(emptyList())
+        private set
+    var ytIndex by mutableIntStateOf(0)
+        private set
+    var ytShuffle by mutableStateOf(false)
+        private set
+    /** 0 = não repetir, 1 = repetir a fila, 2 = repetir a faixa. */
+    var ytRepeat by mutableIntStateOf(0)
+        private set
+    /** Aumenta quando a mesma faixa precisa recomeçar (repetir faixa / voltar com a fila de 1 item). */
+    var ytRestartTick by mutableIntStateOf(0)
+        private set
+    /** Instante (ms) em que o temporizador de sono pausa a música; 0 = desligado. */
+    var sleepAtMs by mutableStateOf(0L)
+    val ytOpen: Boolean get() = ytQueue.isNotEmpty()
+    val ytCurrent: OnlineTrack? get() = ytQueue.getOrNull(ytIndex)
+
+    fun playOnline(queue: List<OnlineTrack>, index: Int) {
+        if (queue.getOrNull(index) == null) return
+        ytQueue = queue
+        ytIndex = index
+    }
+
     fun ytSelect(i: Int) { if (i in ytQueue.indices) ytIndex = i }
-    fun closeYt() { ytQueue = emptyList(); ytIndex = 0 }
 
-    fun refreshSpotifyState() {
-        viewModelScope.launch {
-            val token = spotifyToken() ?: return@launch
-            spotifyNow = SpotifyPlayer.state(token)
+    /** Insere a faixa logo depois da atual (ou começa a tocar, se a fila estiver vazia). */
+    fun ytPlayNext(t: OnlineTrack) {
+        if (ytQueue.isEmpty()) { ytQueue = listOf(t); ytIndex = 0; return }
+        val q = ytQueue.toMutableList()
+        q.add((ytIndex + 1).coerceAtMost(q.size), t)
+        ytQueue = q
+    }
+
+    /** Coloca a faixa no fim da fila. */
+    fun ytEnqueue(t: OnlineTrack) {
+        if (ytQueue.isEmpty()) { ytQueue = listOf(t); ytIndex = 0 } else ytQueue = ytQueue + t
+    }
+
+    /** Tira uma faixa da fila (se for a atual, passa para a seguinte). */
+    fun ytRemoveAt(i: Int) {
+        if (i !in ytQueue.indices) return
+        val q = ytQueue.toMutableList()
+        q.removeAt(i)
+        if (q.isEmpty()) { closeYt(); return }
+        ytQueue = q
+        if (i < ytIndex) ytIndex-- else if (ytIndex > q.lastIndex) ytIndex = q.lastIndex
+    }
+
+    fun ytToggleShuffle() { ytShuffle = !ytShuffle }
+    fun ytCycleRepeat() { ytRepeat = (ytRepeat + 1) % 3 }
+
+    /** Avança na fila. [auto] = terminou sozinha (respeita "repetir faixa"); senão foi o usuário. */
+    fun ytAdvance(auto: Boolean) {
+        if (ytQueue.isEmpty()) return
+        if (auto && ytRepeat == 2) { ytRestartTick++; return }
+        when {
+            ytShuffle && ytQueue.size > 1 -> ytIndex = ytQueue.indices.filter { it != ytIndex }.random()
+            ytIndex < ytQueue.lastIndex -> ytIndex++
+            ytRepeat == 1 -> ytIndex = 0
+            auto -> Unit          // fim da fila
+            else -> ytRestartTick++
         }
     }
 
-    fun spotifyControl(action: String) {
-        viewModelScope.launch {
-            val token = spotifyToken() ?: return@launch
-            val playing = spotifyNow?.playing == true
-            val r = when (action) {
-                "toggle" -> if (playing) SpotifyPlayer.pause(token) else SpotifyPlayer.resume(token)
-                "next" -> SpotifyPlayer.next(token)
-                else -> SpotifyPlayer.previous(token)
-            }
-            r.onFailure { onlineMessage = it.message }
-            kotlinx.coroutines.delay(700)
-            spotifyNow = SpotifyPlayer.state(token)
+    fun ytPrevious() {
+        if (ytQueue.isEmpty()) return
+        when {
+            ytIndex > 0 -> ytIndex--
+            ytRepeat == 1 -> ytIndex = ytQueue.lastIndex
+            else -> ytRestartTick++
         }
     }
 
-    fun updateOnlineMode(on: Boolean) { onlineStore.online = on; onlineMode = on }
-    fun updateOnlineProvider(p: String) { onlineStore.provider = p; onlineProvider = p }
-    fun saveSpotifyClientId(id: String) { onlineStore.spotifyClientId = id; spotifyClientId = onlineStore.spotifyClientId }
-    fun saveYoutubeKey(key: String) { onlineStore.youtubeKey = key; youtubeKey = onlineStore.youtubeKey }
+    fun onYtEnded() = ytAdvance(auto = true)
 
-    /** Abre o login oficial do Spotify no navegador (PKCE). O retorno chega por wmusic://spotify-callback. */
-    fun startSpotifyLogin(context: android.content.Context): Boolean {
-        val id = spClientId
-        if (id.isBlank()) {
-            onlineMessage = "Informe o Client ID do seu app do Spotify primeiro."
-            return false
-        }
-        val verifier = SpotifyApi.newVerifier()
-        val state = SpotifyApi.newVerifier().take(24)
-        onlineStore.pkceVerifier = verifier
-        onlineStore.pkceState = state
-        val url = SpotifyApi.authorizeUrl(id, SpotifyApi.challenge(verifier), state)
-        val ok = runCatching {
-            context.startActivity(
-                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }.isSuccess
-        if (!ok) onlineMessage = "Não foi possível abrir o navegador para o login."
-        return ok
+    /** A faixa começou a tocar de verdade: entra no histórico local. */
+    fun onYtStarted(id: String) {
+        val t = ytQueue.firstOrNull { it.id == id } ?: return
+        val next = (listOf(OnlineHistoryItem(System.currentTimeMillis(), t)) + onlineHistory).take(500)
+        onlineHistory = next
+        viewModelScope.launch(Dispatchers.IO) { libStore.saveHistory(next) }
     }
 
-    fun handleSpotifyCallback(uri: android.net.Uri) {
-        val error = uri.getQueryParameter("error")
-        val code = uri.getQueryParameter("code")
-        val state = uri.getQueryParameter("state")
-        val verifier = onlineStore.pkceVerifier
-        if (error != null) { onlineMessage = "Login cancelado no Spotify."; return }
-        if (code == null || verifier == null || state != onlineStore.pkceState) {
-            onlineMessage = "Resposta de login inválida. Tente entrar de novo."
-            return
-        }
-        viewModelScope.launch {
-            val r = SpotifyApi.exchange(spClientId, code, verifier)
-            val tokens = r.getOrNull()
-            if (tokens == null) {
-                onlineMessage = r.exceptionOrNull()?.message ?: "Falha ao entrar no Spotify."
-                return@launch
-            }
-            onlineStore.spotifyAccess = tokens.access
-            onlineStore.spotifyRefresh = tokens.refresh
-            onlineStore.spotifyExpires = tokens.expiresAtMs
-            onlineStore.pkceVerifier = null
-            onlineStore.pkceState = null
-            spotifyConnected = true
-            val name = SpotifyApi.displayName(tokens.access)
-            onlineStore.spotifyName = name
-            spotifyUser = name
-            updateOnlineProvider("spotify")
-            updateOnlineMode(true)
-            onlineMessage = "Conectado ao Spotify${name?.let { " como $it" } ?: ""}."
+    fun closeYt() { ytQueue = emptyList(); ytIndex = 0; sleepAtMs = 0L }
+
+    // ---- limpeza
+    /** Remove cookies e armazenamento do player incorporado do YouTube. */
+    fun clearWebViewData() {
+        runCatching {
+            android.webkit.CookieManager.getInstance().removeAllCookies(null)
+            android.webkit.WebStorage.getInstance().deleteAllData()
         }
     }
 
-    suspend fun spotifyToken(): String? {
-        val access = onlineStore.spotifyAccess
-        if (access != null && System.currentTimeMillis() < onlineStore.spotifyExpires - 60_000L) return access
-        val refresh = onlineStore.spotifyRefresh ?: return null
-        val t = SpotifyApi.refresh(spClientId, refresh).getOrNull() ?: return null
-        onlineStore.spotifyAccess = t.access
-        onlineStore.spotifyRefresh = t.refresh
-        onlineStore.spotifyExpires = t.expiresAtMs
-        return t.access
-    }
-
-    fun spotifyLogout() {
-        onlineStore.clearSpotify()
-        spotifyConnected = false
-        spotifyUser = null
+    /** Limpeza total do modo Online: chave digitada, salvas, playlists, histórico, buscas, caches e dados do player. */
+    fun wipeOnlineData() {
+        onlineStore.clearAll()
+        OnlineCache.clear()
+        closeYt()
+        youtubeKey = ""
+        youtubeMode = "music"
+        onlineFavs = emptyList(); onlinePlaylists = emptyList(); onlineHistory = emptyList(); recentSearches = emptyList()
+        onlineMode = false
+        viewModelScope.launch(Dispatchers.IO) { libStore.deleteAll() }
+        clearWebViewData()
+        onlineMessage = null
     }
 
     fun clearStats() {
@@ -266,7 +287,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) { playStore.clear() }
     }
 
-    fun updateProfilePhoto(uri: String?) {
+    fun setProfilePhoto(uri: String?) {
         store.profilePhoto = uri
         profilePhoto = uri
     }
@@ -490,7 +511,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         @Suppress("DEPRECATION")
         app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
     } catch (_: Exception) {
-        "55.0.0"
+        "130.0.0"
     }
 
     suspend fun exportBackup(uri: Uri, sections: BackupSections): Result<Unit> {

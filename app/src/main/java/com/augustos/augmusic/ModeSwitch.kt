@@ -1,6 +1,11 @@
 package com.augustos.augmusic
 
 import androidx.compose.animation.AnimatedContent
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -161,88 +166,92 @@ private fun ModeCard(icon: ImageVector, title: String, subtitle: String, selecte
     }
 }
 
+/** Escolha do modo: Local (arquivos do aparelho) ou Online (YouTube Music). A troca roda a animação do logo. */
 @Composable
-private fun ProviderCard(title: String, subtitle: String, badge: String, selected: Boolean, onClick: () -> Unit) {
+internal fun ModeSheet(online: Boolean, onSwitch: (Boolean) -> Unit, onDismiss: () -> Unit) {
     val c = WC
-    val shape = RoundedCornerShape(26.dp)
-    Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp).clip(shape)
-            .background(c.surfaceHigh)
-            .then(if (selected) Modifier.border(2.dp, c.accent, shape) else Modifier)
-            .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(c.container), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.PlayCircle, null, tint = c.onContainer, modifier = Modifier.size(26.dp))
-        }
-        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-            Text(title, color = c.text, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = c.muted, fontSize = 14.sp)
-        }
-        Text(badge, color = c.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-/** Escolha do modo (Local/Online) e do provedor online, com o logo animado mudando de modo. */
-@Composable
-internal fun ModeSheet(vm: MainViewModel, onDismiss: () -> Unit) {
-    val c = WC
-    val context = LocalContext.current
-    var closing by remember { mutableStateOf(false) }
-    LaunchedEffect(closing) {
-        if (closing) {
-            delay(1000)   // deixa a animação do logo terminar
-            onDismiss()
-        }
-    }
     GlassModalSheet(onDismiss = onDismiss, skipPartiallyExpanded = true) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            MorphLogo(vm.onlineMode, 96.dp, Modifier.padding(top = 4.dp))
+            MorphLogo(online, 96.dp, Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(10.dp))
-            Text(if (vm.onlineMode) "Modo Online" else "Modo Local", color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(if (online) "Modo Online" else "Modo Local", color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (vm.onlineMode) "Spotify ou YouTube Music" else "Músicas guardadas neste aparelho",
+                if (online) "YouTube Music: busca, em alta, player, playlists e histórico" else "Músicas guardadas neste aparelho",
                 color = c.muted, fontSize = 15.sp, textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ModeCard(Icons.Default.PhoneAndroid, "Local", "Arquivos do aparelho, sem internet", !vm.onlineMode, Modifier.weight(1f)) {
-                    vm.updateOnlineMode(false)
-                    closing = true
+                ModeCard(Icons.Default.PhoneAndroid, "Local", "Arquivos do aparelho, sem internet", !online, Modifier.weight(1f)) {
+                    onSwitch(false); onDismiss()
                 }
-                ModeCard(Icons.Default.Cloud, "Online", "Escolha Spotify ou YouTube Music", vm.onlineMode, Modifier.weight(1f)) {
-                    vm.updateOnlineMode(true)
+                ModeCard(Icons.Default.Cloud, "Online", "YouTube Music, sem login", online, Modifier.weight(1f)) {
+                    onSwitch(true); onDismiss()
                 }
             }
-            if (vm.onlineMode) {
-                Text("Provedor", color = c.accent, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().padding(top = 22.dp))
-                ProviderCard(
-                    "Spotify",
-                    if (vm.spotifyConnected) "Conectado${vm.spotifyUser?.let { " como $it" } ?: ""}" else "Login com a sua conta Spotify",
-                    if (vm.spotifyConnected) "CONECTADO" else "REQUER LOGIN",
-                    vm.onlineProvider == "spotify"
-                ) {
-                    vm.updateOnlineProvider("spotify")
-                    if (!vm.spotifyConnected && vm.spClientId.isNotBlank()) vm.startSpotifyLogin(context)
-                    closing = true
-                }
-                ProviderCard(
-                    "YouTube Music", "Sem login · busca de músicas", "SEM LOGIN",
-                    vm.onlineProvider == "youtube"
-                ) {
-                    vm.updateOnlineProvider("youtube")
-                    closing = true
-                }
-                if (vm.spotifyConnected) {
-                    Text(
-                        "Sair do Spotify", color = c.danger, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 16.dp).clip(RoundedCornerShape(14.dp)).clickable { vm.spotifyLogout() }.padding(12.dp)
+            Text(
+                "Cada modo tem as próprias abas. Suas salvas, playlists e histórico online ficam só neste aparelho.",
+                color = c.muted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp, start = 8.dp, end = 8.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Animação de troca de modo, em tela cheia: o app atual some atrás de um círculo que se expande, o logo do WMusic
+ * muda de modo (ondas viram sinal, gira e ganha o anel) e a nova tela aparece no fim.
+ */
+@Composable
+internal fun ModeTransitionOverlay(toOnline: Boolean, onFinished: () -> Unit) {
+    val c = WC
+    val t = remember { Animatable(0f) }
+    var showTarget by remember { mutableStateOf(!toOnline) }
+    LaunchedEffect(Unit) {
+        launch { delay(520); showTarget = toOnline }
+        t.animateTo(1f, tween(1700, easing = LinearEasing))
+        onFinished()
+    }
+    val v = t.value
+    val reveal = (v / 0.32f).coerceIn(0f, 1f)
+    val easeReveal = 1f - (1f - reveal) * (1f - reveal)
+    val fade = ((v - 0.78f) / 0.22f).coerceIn(0f, 1f)
+    val textAlpha = ((v - 0.30f) / 0.2f).coerceIn(0f, 1f)
+    val bg = if (toOnline) c.container else Color(0xFF0A0A0A)
+    val ring = if (toOnline) c.accent else c.muted
+
+    Box(
+        Modifier.fillMaxSize().graphicsLayer { alpha = 1f - fade }
+            .pointerInput(Unit) { detectTapGestures { } },   // bloqueia toques durante a animação
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val maxR = kotlin.math.hypot(size.width, size.height) / 2f
+            drawCircle(bg, radius = maxR * easeReveal, center = center)
+            // ondas de sinal saindo do centro
+            for (i in 0 until 3) {
+                val p = ((v * 1.6f) - i * 0.22f).coerceIn(0f, 1f)
+                if (p > 0f && p < 1f) {
+                    drawCircle(
+                        ring.copy(alpha = (1f - p) * 0.55f), radius = maxR * 0.75f * p + 60f, center = center,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4f + 6f * (1f - p))
                     )
                 }
             }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { alpha = reveal }) {
+            MorphLogo(showTarget, 128.dp)
+            Spacer(Modifier.height(20.dp))
+            Text(
+                if (toOnline) "Modo Online" else "Modo Local", color = if (toOnline) c.onContainer else Color.White,
+                fontSize = 32.sp, fontWeight = FontWeight.Bold, modifier = Modifier.graphicsLayer { alpha = textAlpha }
+            )
+            Text(
+                if (toOnline) "Conectando ao YouTube Music…" else "Voltando para as suas músicas…",
+                color = (if (toOnline) c.onContainer else Color.White).copy(alpha = 0.75f), fontSize = 16.sp,
+                modifier = Modifier.graphicsLayer { alpha = textAlpha }
+            )
         }
     }
 }

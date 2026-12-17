@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup automático (Android 11 e anteriores): tokens, chaves e dados do modo Online ficam FORA do backup. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="wmusic_online.xml" />
+    <exclude domain="file" path="online/" />
+    <exclude domain="file" path="online_favs.json" />
+</full-backup-content>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: nada do modo Online vai para o backup na nuvem nem para a transferência entre aparelhos. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="wmusic_online.xml" />
+        <exclude domain="file" path="online/" />
+        <exclude domain="file" path="online_favs.json" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="wmusic_online.xml" />
+        <exclude domain="file" path="online/" />
+        <exclude domain="file" path="online_favs.json" />
+    </device-transfer>
+</data-extraction-rules>
