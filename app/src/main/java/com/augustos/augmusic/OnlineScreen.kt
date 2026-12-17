@@ -455,7 +455,7 @@ internal fun OnlineLibrary(vm: MainViewModel, onChangeMode: () -> Unit) {
                             Spacer(Modifier.weight(1f))
                             GlassIconButton(onClick = { renaming = true }, icon = Icons.Default.Edit, contentDescription = "Renomear", size = 44.dp, iconSize = 22.dp)
                             Spacer(Modifier.width(8.dp))
-                            GlassIconButton(onClick = { vm.deletePlaylist(curList.id); openId = null }, icon = Icons.Default.Delete, contentDescription = "Excluir playlist", size = 44.dp, iconSize = 22.dp)
+                            GlassIconButton(onClick = { vm.deleteOnlinePlaylist(curList.id); openId = null }, icon = Icons.Default.Delete, contentDescription = "Excluir playlist", size = 44.dp, iconSize = 22.dp)
                         }
                         Text(curList.name, color = c.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
                       }
@@ -493,6 +493,6 @@ internal fun OnlineLibrary(vm: MainViewModel, onChangeMode: () -> Unit) {
         }
     }
     sheet?.let { OnlineTrackSheet(vm, it, if (sheetRemove != null) "Tirar desta playlist" else null, sheetRemove) { sheet = null; sheetRemove = null } }
-    if (creating) NamePlaylistSheet("Nova playlist", "", "Criar", { n -> openId = vm.createPlaylist(n) }) { creating = false }
+    if (creating) NamePlaylistSheet("Nova playlist", "", "Criar", { n -> openId = vm.createOnlinePlaylist(n) }) { creating = false }
     if (renaming && curList != null) NamePlaylistSheet("Renomear playlist", curList.name, "Salvar", { n -> vm.renamePlaylist(curList.id, n) }) { renaming = false }
 }

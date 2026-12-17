@@ -131,7 +131,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) { libStore.savePlaylists(list) }
     }
 
-    fun createPlaylist(name: String, first: OnlineTrack? = null): String {
+    fun createOnlinePlaylist(name: String, first: OnlineTrack? = null): String {
         val id = System.currentTimeMillis().toString(36)
         val n = name.trim().ifBlank { "Nova playlist" }
         persistPlaylists(onlinePlaylists + OnlinePlaylist(id, n, listOfNotNull(first)))
@@ -143,7 +143,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         persistPlaylists(onlinePlaylists.map { if (it.id == id) OnlinePlaylist(it.id, n, it.tracks) else it })
     }
 
-    fun deletePlaylist(id: String) { persistPlaylists(onlinePlaylists.filterNot { it.id == id }) }
+    fun deleteOnlinePlaylist(id: String) { persistPlaylists(onlinePlaylists.filterNot { it.id == id }) }
 
     fun addToPlaylist(id: String, t: OnlineTrack) {
         persistPlaylists(onlinePlaylists.map { p ->
