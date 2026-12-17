@@ -243,7 +243,7 @@ internal fun AugMusicApp(
     LaunchedEffect(modeAnim) {
         val target = modeAnim ?: return@LaunchedEffect
         delay(650)                  // o conteúdo troca por trás da animação
-        vm.setOnlineMode(target)
+        vm.updateOnlineMode(target)
     }
 
     // ---------------- foto de perfil
@@ -252,7 +252,7 @@ internal fun AugMusicApp(
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            vm.setProfilePhoto(uri.toString())
+            vm.updateProfilePhoto(uri.toString())
         }
     }
 
@@ -962,7 +962,7 @@ internal fun AugMusicApp(
             photoUri = vm.profilePhoto,
             year = remember { Calendar.getInstance().get(Calendar.YEAR) },
             onChangePhoto = { photoPicker.launch(arrayOf("image/*")) },
-            onResetPhoto = { vm.setProfilePhoto(null) },
+            onResetPhoto = { vm.updateProfilePhoto(null) },
             onWrapped = { showQuick = false; showWrapped = true },
             onSettings = { showQuick = false; nav.openSettings(null) },
             onStats = { showQuick = false; nav.openStats() },

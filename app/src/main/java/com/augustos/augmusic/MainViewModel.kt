@@ -90,8 +90,8 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     /** A chave embutida no build (BuildConfig) tem prioridade; senão vale a digitada pelo usuário. */
     val ytKey: String get() = BuildConfig.YOUTUBE_API_KEY.ifBlank { youtubeKey }
 
-    fun setOnlineMode(on: Boolean) { onlineStore.online = on; onlineMode = on }
-    fun setYoutubeMode(m: String) { onlineStore.youtubeMode = m; youtubeMode = m }
+    fun updateOnlineMode(on: Boolean) { onlineStore.online = on; onlineMode = on }
+    fun updateYoutubeMode(m: String) { onlineStore.youtubeMode = m; youtubeMode = m }
     fun saveYoutubeKey(key: String) { onlineStore.youtubeKey = key; youtubeKey = onlineStore.youtubeKey }
 
     // ---- biblioteca online (salvas, playlists, histórico, buscas)
@@ -287,7 +287,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) { playStore.clear() }
     }
 
-    fun setProfilePhoto(uri: String?) {
+    fun updateProfilePhoto(uri: String?) {
         store.profilePhoto = uri
         profilePhoto = uri
     }

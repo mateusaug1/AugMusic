@@ -348,7 +348,7 @@ private fun YtSpeedSheet(host: YtHost, onDismiss: () -> Unit) {
             Text("O player do YouTube aceita de 0.25× a 2×.", color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 12.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { r ->
-                    WChip("${r}×", host.rate == r, onClick = { host.setRate(r) })
+                    WChip("${r}×", host.rate == r, onClick = { host.changePlaybackRate(r) })
                 }
             }
             GlassButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(top = 18.dp)) { Text("Concluir") }

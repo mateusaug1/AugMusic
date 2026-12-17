@@ -140,7 +140,7 @@ internal class YtHost(context: Context, private val vm: MainViewModel) {
     fun toggle() { eval("wmToggle()") }
     fun seek(ms: Long) { posMs = ms; eval("wmSeek(${ms / 1000.0})") }
     fun restart() { seek(0L); play() }
-    fun setRate(r: Float) {
+    fun changePlaybackRate(r: Float) {
         rate = r.coerceIn(0.25f, 2f)
         eval("wmRate($rate)")
     }

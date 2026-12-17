@@ -1035,10 +1035,10 @@ private fun OnlinePage(vm: MainViewModel, onBack: () -> Unit) {
             ToggleRow(
                 "Usar o modo Online", "Troca as abas locais por Início, Pesquisar e Biblioteca do YouTube Music (o logo do WMusic também alterna)",
                 vm.onlineMode
-            ) { on -> vm.setOnlineMode(on) }
+            ) { on -> vm.updateOnlineMode(on) }
         }
         Section("YouTube Music") {
-            ChoiceRow("Buscar por", listOf("music" to "Músicas", "video" to "Vídeos"), vm.youtubeMode) { v -> vm.setYoutubeMode(v) }
+            ChoiceRow("Buscar por", listOf("music" to "Músicas", "video" to "Vídeos"), vm.youtubeMode) { v -> vm.updateYoutubeMode(v) }
             if (BuildConfig.YOUTUBE_API_KEY.isBlank()) {
                 OutlinedTextField(
                     value = keyInput, onValueChange = { keyInput = it; vm.saveYoutubeKey(it) },

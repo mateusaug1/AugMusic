@@ -341,8 +341,8 @@ internal fun OnlineSearch(vm: MainViewModel, onChangeMode: () -> Unit) {
         }
         item {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                WChip("Músicas", vm.youtubeMode == "music", onClick = { vm.setYoutubeMode("music") })
-                WChip("Vídeos", vm.youtubeMode == "video", onClick = { vm.setYoutubeMode("video") })
+                WChip("Músicas", vm.youtubeMode == "music", onClick = { vm.updateYoutubeMode("music") })
+                WChip("Vídeos", vm.youtubeMode == "video", onClick = { vm.updateYoutubeMode("video") })
                 Spacer(Modifier.weight(1f))
                 GlassButton(onClick = { run(query) }) { Text("Pesquisar") }
             }
