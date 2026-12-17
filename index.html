@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0B0D0A" />
-  <meta name="description" content="WMusic V25.0.0 — Player musical para Android com Liquid Glass, estatísticas, rádio local e Wrapped." />
+  <meta name="description" content="WMusic — Player musical para Android com Liquid Glass, estatísticas, rádio local e Wrapped." />
   <title>WMusic — Som, ritmo e estética no Android</title>
 
   <link rel="icon" type="image/png" href="assets/icon_music_app.png" />
@@ -46,468 +46,183 @@
       --shadow: 0 24px 70px rgba(23, 26, 20, 0.08);
     }
 
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html {
-      scroll-behavior: smooth;
-      scroll-padding-top: 88px;
-    }
-
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; scroll-padding-top: 88px; }
     body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'DM Sans', sans-serif;
-      line-height: 1.6;
+      background: var(--bg); color: var(--text);
+      font-family: 'DM Sans', sans-serif; line-height: 1.6;
       overflow-x: hidden;
       transition: background-color 0.35s ease, color 0.35s ease;
     }
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+    .wrap { width: min(1140px, calc(100% - 40px)); margin-inline: auto; }
 
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    button {
-      font-family: inherit;
-      color: inherit;
-      background: none;
-      border: none;
-      cursor: pointer;
-    }
-
-    .wrap {
-      width: min(1140px, calc(100% - 40px));
-      margin-inline: auto;
-    }
-
-    /* Barra superior de progresso de leitura */
     .scroll-meter {
-      position: fixed;
-      top: 0;
-      left: 0;
-      height: 3px;
-      width: 0%;
+      position: fixed; top: 0; left: 0; height: 3px; width: 0%;
       background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #ffffff));
-      z-index: 100;
-      transition: width 0.08s linear;
+      z-index: 100; transition: width 0.08s linear;
     }
 
-    /* Header flutuante */
-    .topbar {
-      position: sticky;
-      top: 14px;
-      z-index: 60;
-      margin-top: 14px;
-    }
-
+    .topbar { position: sticky; top: 14px; z-index: 60; margin-top: 14px; }
     .topbar-box {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 10px 14px 10px 18px;
-      border-radius: 999px;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding: 10px 14px 10px 18px; border-radius: 999px;
       background: var(--glass);
       backdrop-filter: blur(18px) saturate(160%);
       -webkit-backdrop-filter: blur(18px) saturate(160%);
-      border: 1px solid var(--line);
-      box-shadow: var(--shadow);
+      border: 1px solid var(--line); box-shadow: var(--shadow);
     }
-
     .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-family: 'Manrope', sans-serif;
-      font-weight: 800;
-      font-size: 1.15rem;
-      letter-spacing: -0.04em;
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: 'Manrope', sans-serif; font-weight: 800;
+      font-size: 1.15rem; letter-spacing: -0.04em;
     }
-
-    .brand img {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      object-fit: cover;
-      border: 1px solid var(--line);
-    }
-
-    .brand span {
-      color: var(--accent);
-    }
-
-    .nav {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-      font-size: 0.9rem;
-      color: var(--muted);
-      font-weight: 500;
-    }
-
-    .nav a {
-      position: relative;
-      padding-block: 4px;
-      transition: color 0.2s ease;
-    }
-
+    .brand img { width: 34px; height: 34px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); }
+    .brand span { color: var(--accent); }
+    .nav { display: flex; align-items: center; gap: 24px; font-size: 0.9rem; color: var(--muted); font-weight: 500; }
+    .nav a { position: relative; padding-block: 4px; transition: color 0.2s ease; }
     .nav a::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      bottom: 0;
-      width: 100%;
-      height: 2px;
-      background: var(--accent);
-      transform: scaleX(0);
-      transform-origin: right;
+      content: ""; position: absolute; left: 0; bottom: 0;
+      width: 100%; height: 2px; background: var(--accent);
+      transform: scaleX(0); transform-origin: right;
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
-
-    .nav a:hover {
-      color: var(--text);
-    }
-
-    .nav a:hover::after {
-      transform: scaleX(1);
-      transform-origin: left;
-    }
-
-    .actions-top {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
+    .nav a:hover { color: var(--text); }
+    .nav a:hover::after { transform: scaleX(1); transform-origin: left; }
+    .actions-top { display: flex; align-items: center; gap: 8px; }
     .btn-ghost {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      border: 1px solid var(--line);
-      background: var(--surface-2);
+      width: 38px; height: 38px; border-radius: 50%;
+      display: grid; place-items: center;
+      border: 1px solid var(--line); background: var(--surface-2);
       color: var(--muted);
       transition: transform 0.25s ease, color 0.2s ease, border-color 0.2s ease;
     }
-
-    .btn-ghost:hover {
-      color: var(--accent);
-      border-color: var(--accent);
-      transform: rotate(12deg);
-    }
-
+    .btn-ghost:hover { color: var(--accent); border-color: var(--accent); transform: rotate(12deg); }
     .btn-accent {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 18px;
-      border-radius: 999px;
-      background: var(--accent);
-      color: var(--accent-ink);
-      font-weight: 700;
-      font-size: 0.88rem;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 18px; border-radius: 999px;
+      background: var(--accent); color: var(--accent-ink);
+      font-weight: 700; font-size: 0.88rem;
       box-shadow: 0 10px 26px -10px var(--accent-glow);
       transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
     }
-
-    .btn-accent:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 16px 34px -10px var(--accent-glow);
-    }
-
+    .btn-accent:hover { transform: translateY(-2px); box-shadow: 0 16px 34px -10px var(--accent-glow); }
     .btn-outline {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px 18px;
-      border-radius: 14px;
-      border: 1px solid var(--line);
-      background: var(--surface);
-      font-weight: 600;
-      font-size: 0.92rem;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 18px; border-radius: 14px;
+      border: 1px solid var(--line); background: var(--surface);
+      font-weight: 600; font-size: 0.92rem;
       transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
     }
+    .btn-outline:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); }
 
-    .btn-outline:hover {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      transform: translateY(-2px);
-    }
-
-    /* Hero Assimétrico */
-    .hero {
-      padding: 72px 0 88px;
-      position: relative;
-    }
-
+    .hero { padding: 72px 0 88px; position: relative; }
     .aura {
-      position: absolute;
-      width: 480px;
-      height: 480px;
-      border-radius: 50%;
+      position: absolute; width: 480px; height: 480px; border-radius: 50%;
       background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
-      filter: blur(50px);
-      pointer-events: none;
-      z-index: 0;
+      filter: blur(50px); pointer-events: none; z-index: 0;
       animation: drift 11s ease-in-out infinite alternate;
     }
-
-    .aura-1 {
-      top: -110px;
-      right: -120px;
-    }
-
-    .aura-2 {
-      bottom: -140px;
-      left: -140px;
-      animation-delay: -5s;
-    }
-
+    .aura-1 { top: -110px; right: -120px; }
+    .aura-2 { bottom: -140px; left: -140px; animation-delay: -5s; }
     @keyframes drift {
       0% { transform: translate(0, 0) scale(1); }
       100% { transform: translate(-28px, 24px) scale(1.12); }
     }
-
     .hero-layout {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 48px;
-      align-items: center;
+      position: relative; z-index: 1;
+      display: grid; grid-template-columns: 1.15fr 0.85fr;
+      gap: 48px; align-items: center;
     }
-
     .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--line);
-      background: var(--surface);
-      font-size: 0.76rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 22px;
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--surface);
+      font-size: 0.76rem; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 22px;
     }
-
     .pill .pulse {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--accent);
-      animation: ping 2s infinite;
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent); animation: ping 2s infinite;
     }
-
     @keyframes ping {
       0% { box-shadow: 0 0 0 0 var(--accent-glow); }
       70% { box-shadow: 0 0 0 10px transparent; }
       100% { box-shadow: 0 0 0 0 transparent; }
     }
-
     .hero h1 {
-      font-family: 'Manrope', sans-serif;
-      font-weight: 800;
+      font-family: 'Manrope', sans-serif; font-weight: 800;
       font-size: clamp(2.6rem, 5.4vw, 4.4rem);
-      line-height: 1.03;
-      letter-spacing: -0.045em;
-      margin-bottom: 20px;
+      line-height: 1.03; letter-spacing: -0.045em; margin-bottom: 20px;
     }
-
-    .hero h1 em {
-      font-style: normal;
-      color: var(--accent);
-      display: inline-block;
-    }
-
-    .hero p {
-      color: var(--muted);
-      font-size: 1.05rem;
-      max-width: 520px;
-      margin-bottom: 28px;
-    }
-
-    .hero-cta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 36px;
-    }
-
-    .stats-strip {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      max-width: 520px;
-    }
-
+    .hero h1 em { font-style: normal; color: var(--accent); display: inline-block; }
+    .hero p { color: var(--muted); font-size: 1.05rem; max-width: 520px; margin-bottom: 28px; }
+    .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 36px; }
+    .stats-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 520px; }
     .stat-box {
-      padding: 14px 16px;
-      border-radius: 16px;
-      background: var(--surface);
-      border: 1px solid var(--line);
+      padding: 14px 16px; border-radius: 16px;
+      background: var(--surface); border: 1px solid var(--line);
       transition: transform 0.25s ease, border-color 0.25s ease;
     }
-
-    .stat-box:hover {
-      transform: translateY(-3px);
-      border-color: var(--accent);
-    }
-
+    .stat-box:hover { transform: translateY(-3px); border-color: var(--accent); }
     .stat-box strong {
-      display: block;
-      font-family: 'Manrope', sans-serif;
-      font-size: 1.15rem;
-      font-weight: 800;
-      color: var(--accent);
+      display: block; font-family: 'Manrope', sans-serif;
+      font-size: 1.15rem; font-weight: 800; color: var(--accent);
     }
+    .stat-box span { font-size: 0.78rem; color: var(--muted); }
 
-    .stat-box span {
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    /* Deck de cartas animado */
-    .stage {
-      position: relative;
-      min-height: 430px;
-      display: grid;
-      place-items: center;
-    }
-
+    .stage { position: relative; min-height: 430px; display: grid; place-items: center; }
     .deck-card {
-      width: 100%;
-      max-width: 390px;
-      border-radius: 26px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      padding: 24px;
-      box-shadow: var(--shadow);
+      width: 100%; max-width: 390px; border-radius: 26px;
+      background: var(--surface); border: 1px solid var(--line);
+      padding: 24px; box-shadow: var(--shadow);
       transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
     }
-
     .deck-card.back-card {
-      position: absolute;
-      width: 92%;
-      max-width: 360px;
-      height: 92%;
+      position: absolute; width: 92%; max-width: 360px; height: 92%;
       background: var(--surface-2);
       transform: rotate(4deg) translate(14px, 12px);
-      z-index: 0;
-      opacity: 0.65;
+      z-index: 0; opacity: 0.65;
     }
-
-    .deck-card.front-card {
-      position: relative;
-      z-index: 2;
-    }
-
-    .card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 18px;
-    }
-
+    .deck-card.front-card { position: relative; z-index: 2; }
+    .card-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
     .tag-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: 0.74rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent);
+      font-size: 0.74rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em;
     }
-
     .vinyl-box {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 16px;
-      border-radius: 20px;
-      background: var(--surface-2);
-      border: 1px solid var(--line);
+      display: flex; align-items: center; gap: 16px;
+      padding: 16px; border-radius: 20px;
+      background: var(--surface-2); border: 1px solid var(--line);
       margin-bottom: 18px;
     }
-
     .disc {
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      overflow: hidden;
-      flex-shrink: 0;
-      border: 2px solid var(--accent);
-      animation: spin 10s linear infinite;
-      animation-play-state: paused;
+      width: 72px; height: 72px; border-radius: 50%;
+      overflow: hidden; flex-shrink: 0; border: 2px solid var(--accent);
+      animation: spin 10s linear infinite; animation-play-state: paused;
     }
-
-    .disc.spinning {
-      animation-play-state: running;
-    }
-
-    .disc img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    @keyframes spin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    .track-meta h2 {
-      font-family: 'Manrope', sans-serif;
-      font-size: 1.05rem;
-      font-weight: 800;
-    }
-
-    .track-meta p {
-      font-size: 0.84rem;
-      color: var(--muted);
-      margin: 2px 0 0;
-    }
-
+    .disc.spinning { animation-play-state: running; }
+    .disc img { width: 100%; height: 100%; object-fit: cover; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .track-meta h2 { font-family: 'Manrope', sans-serif; font-size: 1.05rem; font-weight: 800; }
+    .track-meta p { font-size: 0.84rem; color: var(--muted); margin: 2px 0 0; }
     .bars {
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      gap: 5px;
-      height: 54px;
-      padding: 12px;
-      border-radius: 16px;
-      background: var(--surface-2);
-      border: 1px solid var(--line);
-      margin-bottom: 18px;
+      display: flex; align-items: flex-end; justify-content: center;
+      gap: 5px; height: 54px; padding: 12px; border-radius: 16px;
+      background: var(--surface-2); border: 1px solid var(--line); margin-bottom: 18px;
     }
-
     .bars i {
-      display: block;
-      width: 6px;
-      height: 14px;
-      border-radius: 999px;
-      background: var(--accent);
-      opacity: 0.4;
+      display: block; width: 6px; height: 14px; border-radius: 999px;
+      background: var(--accent); opacity: 0.4;
       animation: wave 0.9s ease-in-out infinite alternate;
       animation-play-state: paused;
     }
-
-    .bars.live i {
-      opacity: 1;
-      animation-play-state: running;
-    }
-
+    .bars.live i { opacity: 1; animation-play-state: running; }
     .bars i:nth-child(2) { animation-delay: 0.12s; height: 26px; }
     .bars i:nth-child(3) { animation-delay: 0.24s; height: 38px; }
     .bars i:nth-child(4) { animation-delay: 0.36s; height: 22px; }
@@ -515,321 +230,188 @@
     .bars i:nth-child(6) { animation-delay: 0.60s; height: 18px; }
     .bars i:nth-child(7) { animation-delay: 0.72s; height: 30px; }
     .bars i:nth-child(8) { animation-delay: 0.84s; height: 24px; }
-
-    @keyframes wave {
-      0% { transform: scaleY(0.35); }
-      100% { transform: scaleY(1); }
-    }
-
-    .card-actions {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
+    @keyframes wave { 0% { transform: scaleY(0.35); } 100% { transform: scaleY(1); } }
+    .card-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .play-trigger {
-      flex: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 12px 16px;
-      border-radius: 14px;
-      background: var(--accent);
-      color: var(--accent-ink);
-      font-weight: 700;
-      font-size: 0.9rem;
+      flex: 1; display: inline-flex; align-items: center; justify-content: center;
+      gap: 8px; padding: 12px 16px; border-radius: 14px;
+      background: var(--accent); color: var(--accent-ink);
+      font-weight: 700; font-size: 0.9rem;
       transition: transform 0.2s ease;
     }
+    .play-trigger:active { transform: scale(0.97); }
 
-    .play-trigger:active {
-      transform: scale(0.97);
-    }
-
-    /* Seções */
-    section.band {
-      padding: 84px 0;
-      border-top: 1px solid var(--line);
-    }
-
+    section.band { padding: 84px 0; border-top: 1px solid var(--line); }
     .band-head {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 20px;
-      margin-bottom: 42px;
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+      align-items: flex-end; gap: 20px; margin-bottom: 42px;
     }
-
     .kicker {
-      font-size: 0.75rem;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--accent);
-      margin-bottom: 10px;
-      display: block;
+      font-size: 0.75rem; font-weight: 800;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 10px; display: block;
     }
-
     .band-head h2 {
-      font-family: 'Manrope', sans-serif;
-      font-weight: 800;
+      font-family: 'Manrope', sans-serif; font-weight: 800;
       font-size: clamp(1.85rem, 3.6vw, 2.8rem);
-      letter-spacing: -0.035em;
-      line-height: 1.12;
+      letter-spacing: -0.035em; line-height: 1.12;
     }
+    .band-head p { max-width: 420px; color: var(--muted); font-size: 0.95rem; }
 
-    .band-head p {
-      max-width: 420px;
-      color: var(--muted);
-      font-size: 0.95rem;
-    }
-
-    /* Seletor interativo de modos */
-    .mode-tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 24px;
-    }
-
+    .mode-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
     .tab-btn {
-      padding: 10px 18px;
-      border-radius: 999px;
-      border: 1px solid var(--line);
-      background: var(--surface);
-      color: var(--muted);
-      font-size: 0.88rem;
-      font-weight: 600;
+      padding: 10px 18px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--surface);
+      color: var(--muted); font-size: 0.88rem; font-weight: 600;
       transition: all 0.25s ease;
     }
-
     .tab-btn.active {
-      background: var(--accent);
-      color: var(--accent-ink);
-      border-color: var(--accent);
-      font-weight: 700;
+      background: var(--accent); color: var(--accent-ink);
+      border-color: var(--accent); font-weight: 700;
     }
-
     .showcase-panel {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 28px;
-      padding: 32px;
-      border-radius: 24px;
-      background: var(--surface);
-      border: 1px solid var(--line);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 28px;
+      padding: 32px; border-radius: 24px;
+      background: var(--surface); border: 1px solid var(--line);
       box-shadow: var(--shadow);
       animation: panelIn 0.38s cubic-bezier(0.22, 1, 0.36, 1);
     }
-
     @keyframes panelIn {
       from { opacity: 0; transform: translateY(10px); }
       to { opacity: 1; transform: translateY(0); }
     }
-
     .showcase-info h3 {
-      font-family: 'Manrope', sans-serif;
-      font-size: 1.5rem;
-      font-weight: 800;
-      margin-bottom: 12px;
+      font-family: 'Manrope', sans-serif; font-size: 1.5rem;
+      font-weight: 800; margin-bottom: 12px;
     }
-
-    .showcase-info p {
-      color: var(--muted);
-      margin-bottom: 18px;
-    }
-
-    .feature-bullets {
-      list-style: none;
-      display: grid;
-      gap: 10px;
-    }
-
-    .feature-bullets li {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 0.9rem;
-    }
-
+    .showcase-info p { color: var(--muted); margin-bottom: 18px; }
+    .feature-bullets { list-style: none; display: grid; gap: 10px; }
+    .feature-bullets li { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
     .feature-bullets li span.dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--accent);
-      flex-shrink: 0;
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent); flex-shrink: 0;
     }
-
-    .metric-preview {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-      align-content: center;
-    }
-
+    .metric-preview { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; align-content: center; }
     .mini-tile {
-      padding: 20px;
-      border-radius: 18px;
-      background: var(--surface-2);
-      border: 1px solid var(--line);
+      padding: 20px; border-radius: 18px;
+      background: var(--surface-2); border: 1px solid var(--line);
     }
-
-    .mini-tile small {
-      display: block;
-      color: var(--muted);
-      font-size: 0.78rem;
-      margin-bottom: 6px;
-    }
-
+    .mini-tile small { display: block; color: var(--muted); font-size: 0.78rem; margin-bottom: 6px; }
     .mini-tile strong {
-      font-family: 'Manrope', sans-serif;
-      font-size: 1.4rem;
-      font-weight: 800;
-      color: var(--accent);
+      font-family: 'Manrope', sans-serif; font-size: 1.4rem;
+      font-weight: 800; color: var(--accent);
     }
 
-    /* Trilha de instalação */
-    .timeline-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
-    }
-
+    .timeline-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
     .step-card {
-      position: relative;
-      padding: 26px;
-      border-radius: 22px;
-      background: var(--surface);
-      border: 1px solid var(--line);
+      position: relative; padding: 26px; border-radius: 22px;
+      background: var(--surface); border: 1px solid var(--line);
       transition: transform 0.3s ease, border-color 0.3s ease;
     }
-
-    .step-card:hover {
-      transform: translateY(-5px);
-      border-color: var(--accent);
-    }
-
+    .step-card:hover { transform: translateY(-5px); border-color: var(--accent); }
     .step-num {
-      font-family: 'Manrope', sans-serif;
-      font-weight: 800;
-      font-size: 2rem;
-      line-height: 1;
-      color: var(--accent);
-      margin-bottom: 16px;
-      display: block;
+      font-family: 'Manrope', sans-serif; font-weight: 800;
+      font-size: 2rem; line-height: 1; color: var(--accent);
+      margin-bottom: 16px; display: block;
     }
+    .step-card h3 { font-family: 'Manrope', sans-serif; font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+    .step-card p { color: var(--muted); font-size: 0.9rem; }
 
-    .step-card h3 {
-      font-family: 'Manrope', sans-serif;
-      font-size: 1.1rem;
-      font-weight: 700;
-      margin-bottom: 8px;
-    }
-
-    .step-card p {
-      color: var(--muted);
-      font-size: 0.9rem;
-    }
-
-    /* Callout de Download */
     .cta-box {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-      padding: 40px;
-      border-radius: 26px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 24px; padding: 40px; border-radius: 26px;
       background: linear-gradient(135deg, var(--surface) 0%, var(--surface-2) 100%);
-      border: 1px solid var(--line);
-      box-shadow: var(--shadow);
+      border: 1px solid var(--line); box-shadow: var(--shadow);
     }
-
     .cta-box h2 {
       font-family: 'Manrope', sans-serif;
       font-size: clamp(1.6rem, 3vw, 2.3rem);
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      margin-bottom: 6px;
+      font-weight: 800; letter-spacing: -0.03em; margin-bottom: 6px;
     }
+    .cta-box p { color: var(--muted); }
 
-    .cta-box p {
-      color: var(--muted);
-    }
-
-    /* Rodapé */
     footer {
-      border-top: 1px solid var(--line);
-      padding: 36px 0 48px;
-      color: var(--muted);
-      font-size: 0.88rem;
+      border-top: 1px solid var(--line); padding: 36px 0 48px;
+      color: var(--muted); font-size: 0.88rem;
     }
-
     .footer-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 18px;
+      display: flex; flex-wrap: wrap; align-items: center;
+      justify-content: space-between; gap: 18px;
     }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 20px; }
+    .footer-links a:hover { color: var(--accent); }
 
-    .footer-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 20px;
-    }
-
-    .footer-links a:hover {
-      color: var(--accent);
-    }
-
-    /* Animação de entrada por scroll */
     .reveal {
-      opacity: 0;
-      transform: translateY(24px);
+      opacity: 0; transform: translateY(24px);
       transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    .reveal.in { opacity: 1; transform: translateY(0); }
 
-    .reveal.in {
-      opacity: 1;
-      transform: translateY(0);
+    /* ===== POPUP DE ATUALIZAÇÃO ===== */
+    .popup-overlay {
+      position: fixed; inset: 0; z-index: 200;
+      display: none; align-items: center; justify-content: center;
+      padding: 20px;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      animation: fadeIn 0.25s ease;
+    }
+    .popup-overlay.open { display: flex; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .popup-box {
+      width: min(440px, 100%);
+      border-radius: 24px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      padding: 28px;
+      animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(20px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .popup-icon {
+      width: 52px; height: 52px; border-radius: 16px;
+      display: grid; place-items: center;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+    .popup-box h3 {
+      font-family: 'Manrope', sans-serif;
+      font-size: 1.3rem; font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .popup-box p {
+      color: var(--muted); font-size: 0.92rem;
+      margin-bottom: 22px; line-height: 1.55;
+    }
+    .popup-actions {
+      display: flex; flex-wrap: wrap; gap: 10px;
+    }
+    .popup-actions .btn-accent,
+    .popup-actions .btn-outline {
+      flex: 1; min-width: 140px; justify-content: center;
     }
 
     @media (max-width: 900px) {
-      .hero-layout,
-      .showcase-panel,
-      .timeline-grid {
-        grid-template-columns: 1fr;
-      }
-      .stage {
-        min-height: 360px;
-      }
+      .hero-layout, .showcase-panel, .timeline-grid { grid-template-columns: 1fr; }
+      .stage { min-height: 360px; }
     }
-
     @media (max-width: 640px) {
-      .nav {
-        display: none;
-      }
-      .stats-strip {
-        grid-template-columns: 1fr;
-      }
-      .cta-box {
-        padding: 28px 22px;
-      }
+      .nav { display: none; }
+      .stats-strip { grid-template-columns: 1fr; }
+      .cta-box { padding: 28px 22px; }
     }
-
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
-        animation: none !important;
-        transition: none !important;
+        animation: none !important; transition: none !important;
         scroll-behavior: auto !important;
       }
-      .reveal {
-        opacity: 1;
-        transform: none;
-      }
+      .reveal { opacity: 1; transform: none; }
     }
   </style>
 </head>
@@ -854,9 +436,9 @@
         <button class="btn-ghost" id="themeToggle" type="button" aria-label="Alternar tema claro e escuro" title="Alternar tema">
           <i data-lucide="sun-moon" style="width:17px;height:17px;"></i>
         </button>
-        <a href="#baixar" class="btn-accent">
+        <a href="#baixar" class="btn-accent" id="versionBadge">
           <i data-lucide="download" style="width:16px;height:16px;"></i>
-          <span>V25.0.0</span>
+          <span id="versionLabel">V25.0.0</span>
         </a>
       </div>
     </div>
@@ -871,7 +453,7 @@
         <div>
           <div class="pill">
             <span class="pulse" aria-hidden="true"></span>
-            <span>Android · Liquid Glass · V25.0.0</span>
+            <span>Android · Liquid Glass · <span id="pillVersion">V25.0.0</span></span>
           </div>
 
           <h1>Sua música tem<br /><em>outro ritmo</em> aqui.</h1>
@@ -993,7 +575,7 @@
             </div>
             <div class="mini-tile">
               <small>Versão atual</small>
-              <strong>V25.0.0</strong>
+              <strong id="metricVersion">V25.0.0</strong>
             </div>
           </div>
         </div>
@@ -1016,7 +598,7 @@
           <article class="step-card reveal">
             <span class="step-num">01</span>
             <h3>Baixe o APK</h3>
-            <p>Obtenha o arquivo <code>WMusic-25.0.0-release.apk</code> da versão V25.0.0 diretamente pelo release oficial no GitHub.</p>
+            <p>Obtenha o arquivo <code id="apkNameStep">WMusic-25.0.0-release.apk</code> da versão <span id="stepVersion">V25.0.0</span> diretamente pelo release oficial no GitHub.</p>
           </article>
 
           <article class="step-card reveal">
@@ -1038,20 +620,22 @@
       <div class="wrap">
         <div class="cta-box reveal">
           <div>
-            <span class="kicker" style="margin-bottom:6px;">Download direto · V25.0.0</span>
+            <span class="kicker" style="margin-bottom:6px;">Download direto · <span id="ctaVersion">V25.0.0</span></span>
             <h2>Leve o WMusic para o seu Android.</h2>
             <p>Projeto independente em evolução contínua — confira a compilação mais recente.</p>
           </div>
 
           <a
-            href="https://github.com/mateusaug1/AugMusic/releases/download/v25.0.0/app-release.apk" download="WMusic-25.0.0-release.apk"
+            href="https://github.com/mateusaug1/AugMusic/releases/download/v25.0.0/app-release.apk"
+            id="downloadBtn"
+            download="WMusic-25.0.0-release.apk"
             target="_blank"
             rel="noopener noreferrer"
             class="btn-accent"
             style="padding:14px 22px;border-radius:16px;font-size:0.95rem;"
           >
             <i data-lucide="download" style="width:18px;height:18px;"></i>
-            <span>Baixar WMusic-25.0.0-release.apk</span>
+            <span id="downloadBtnLabel">Baixar WMusic-25.0.0-release.apk</span>
           </a>
         </div>
       </div>
@@ -1072,10 +656,30 @@
     </div>
   </footer>
 
+  <!-- POPUP DE ATUALIZAÇÃO -->
+  <div class="popup-overlay" id="updatePopup" role="dialog" aria-modal="true" aria-labelledby="popupTitle">
+    <div class="popup-box">
+      <div class="popup-icon">
+        <i data-lucide="refresh-cw" style="width:24px;height:24px;"></i>
+      </div>
+      <h3 id="popupTitle">Atualização em andamento</h3>
+      <p id="popupMessage">O WMusic está sendo atualizado...</p>
+      <div class="popup-actions">
+        <a href="#" id="popupPrimaryBtn" class="btn-accent" target="_blank" rel="noopener noreferrer">
+          <i data-lucide="external-link" style="width:16px;height:16px;"></i>
+          <span id="popupPrimaryLabel">Ver no GitHub</span>
+        </a>
+        <button type="button" id="popupSecondaryBtn" class="btn-outline">
+          <span id="popupSecondaryLabel">Fechar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     lucide.createIcons();
 
-    // 1. Barra de progresso da rolagem
+    // 1. Barra de progresso
     const meter = document.getElementById('scrollMeter');
     window.addEventListener('scroll', () => {
       const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -1083,7 +687,7 @@
       meter.style.width = `${pct}%`;
     }, { passive: true });
 
-    // 2. Alternância de tema (escuro / claro)
+    // 2. Tema
     const htmlEl = document.documentElement;
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     const themeToggle = document.getElementById('themeToggle');
@@ -1093,16 +697,14 @@
       metaTheme.setAttribute('content', next === 'dark' ? '#0B0D0A' : '#F7F8F4');
       localStorage.setItem('wmusic_theme_v2', next);
     }
-
     const saved = localStorage.getItem('wmusic_theme_v2') || 'dark';
     setTheme(saved);
-
     themeToggle.addEventListener('click', () => {
       const current = htmlEl.getAttribute('data-theme');
       setTheme(current === 'dark' ? 'light' : 'dark');
     });
 
-    // 3. Animação de entrada (IntersectionObserver)
+    // 3. Reveal on scroll
     const io = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
@@ -1111,10 +713,9 @@
         }
       });
     }, { threshold: 0.12 });
-
     document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
 
-    // 4. Prévia interativa do player (disco girando + equalizador)
+    // 4. Player preview
     const playBtn = document.getElementById('playBtn');
     const playLabel = document.getElementById('playLabel');
     const disc = document.getElementById('disc');
@@ -1128,7 +729,6 @@
       playLabel.textContent = isSimulating ? 'Pausar simulação' : 'Simular reprodução';
     });
 
-    // Troca rápida de cena na prévia
     const scenes = [
       { title: 'Modo Sessão Noturna', sub: 'Biblioteca local · Áudio sem ruído' },
       { title: 'Radar Wrapped', sub: 'Seus artistas e faixas mais ouvidos' },
@@ -1138,14 +738,13 @@
     const cycleBtn = document.getElementById('cycleBtn');
     const trackTitle = document.getElementById('trackTitle');
     const trackSub = document.getElementById('trackSub');
-
     cycleBtn.addEventListener('click', () => {
       sceneIdx = (sceneIdx + 1) % scenes.length;
       trackTitle.textContent = scenes[sceneIdx].title;
       trackSub.textContent = scenes[sceneIdx].sub;
     });
 
-    // 5. Abas interativas da seção "Experiências"
+    // 5. Abas de experiências
     const modes = {
       glass: {
         title: 'Interface Liquid Glass',
@@ -1193,7 +792,6 @@
         ]
       }
     };
-
     const panel = document.getElementById('showcasePanel');
     const panelTitle = document.getElementById('panelTitle');
     const panelDesc = document.getElementById('panelDesc');
@@ -1224,6 +822,96 @@
           .join('');
       });
     });
+
+    // ============================================================
+    // 6. CARREGA CONFIG DO admin.sh (config.json) E APLICA
+    // ============================================================
+    const popup = document.getElementById('updatePopup');
+    const popupTitle = document.getElementById('popupTitle');
+    const popupMessage = document.getElementById('popupMessage');
+    const popupPrimaryBtn = document.getElementById('popupPrimaryBtn');
+    const popupPrimaryLabel = document.getElementById('popupPrimaryLabel');
+    const popupSecondaryBtn = document.getElementById('popupSecondaryBtn');
+    const popupSecondaryLabel = document.getElementById('popupSecondaryLabel');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const downloadBtnLabel = document.getElementById('downloadBtnLabel');
+
+    let CONFIG = null;
+
+    function openPopup() {
+      if (CONFIG && CONFIG.popup && CONFIG.popup.ativo === false) {
+        // Se popup desativado, baixa direto
+        window.open(downloadBtn.href, '_blank');
+        return;
+      }
+      if (CONFIG) {
+        popupTitle.textContent = CONFIG.popup.titulo;
+        popupMessage.textContent = CONFIG.popup.mensagem;
+        popupPrimaryLabel.textContent = CONFIG.popup.botaoPrimario.texto;
+        popupPrimaryBtn.href = CONFIG.popup.botaoPrimario.url;
+        popupSecondaryLabel.textContent = CONFIG.popup.botaoSecundario.texto;
+      }
+      popup.classList.add('open');
+    }
+
+    function closePopup() {
+      popup.classList.remove('open');
+    }
+
+    popupSecondaryBtn.addEventListener('click', closePopup);
+    popup.addEventListener('click', (e) => {
+      if (e.target === popup) closePopup();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && popup.classList.contains('open')) closePopup();
+    });
+
+    // Intercepta clique no botão de download principal -> abre popup
+    downloadBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      openPopup();
+    });
+
+    // Também intercepta qualquer link que aponte para o APK
+    document.querySelectorAll('a[href*=".apk"]').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        e.preventDefault();
+        openPopup();
+      });
+    });
+
+    // Carrega config.json (gerado pelo admin.sh)
+    async function loadConfig() {
+      try {
+        const res = await fetch('config.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('config.json não encontrado');
+        CONFIG = await res.json();
+
+        const versao = CONFIG.site.versao;
+
+        // Atualiza todos os pontos de versão na página
+        document.getElementById('versionLabel').textContent = versao;
+        document.getElementById('pillVersion').textContent = versao;
+        document.getElementById('metricVersion').textContent = versao;
+        document.getElementById('stepVersion').textContent = versao;
+        document.getElementById('ctaVersion').textContent = versao;
+        document.getElementById('apkNameStep').textContent = CONFIG.site.apkNome;
+        document.getElementById('downloadBtnLabel').textContent = `Baixar ${CONFIG.site.apkNome}`;
+
+        // Atualiza href do botão de download
+        downloadBtn.href = CONFIG.site.apkUrl;
+        downloadBtn.setAttribute('download', CONFIG.site.apkNome);
+
+        // Atualiza o botão do topo (badge de versão)
+        document.querySelector('#versionBadge span').textContent = versao;
+
+        console.log('✅ Config carregado:', versao);
+      } catch (err) {
+        console.warn('⚠️ Não foi possível carregar config.json, usando fallback.', err);
+      }
+    }
+
+    loadConfig();
   </script>
 </body>
 </html>
