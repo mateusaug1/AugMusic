@@ -1,87 +1,169 @@
-<div align="center">
+::: {align="center"}
+`<img src="assets/icon_music_app.png" alt="WMusic" width="112" />`{=html}
 
-  <img src="assets/icon_music_app.png" alt="WMusic" width="112" />
+```{=html}
+<h1>
+```
+WMusic
+```{=html}
+</h1>
+```
+```{=html}
+<p>
+```
+`<strong>`{=html}Sua música. Seu estilo. Sua
+experiência.`</strong>`{=html}
+```{=html}
+</p>
+```
+```{=html}
+<p>
+```
+`<img src="https://img.shields.io/badge/Android-App-10120F?style=flat-square&logo=android&logoColor=F8A5D2" alt="Android" />`{=html}
+`<img src="https://img.shields.io/badge/Kotlin-Development-10120F?style=flat-square&logo=kotlin&logoColor=F8A5D2" alt="Kotlin" />`{=html}
+`<img src="https://img.shields.io/badge/Version-130.0.0-10120F?style=flat-square&labelColor=F8A5D2" alt="Versão 130.0.0" />`{=html}
+`<img src="https://img.shields.io/badge/Status-Em%20desenvolvimento-F8A5D2?style=flat-square&labelColor=10120F" alt="Em desenvolvimento" />`{=html}
+```{=html}
+</p>
+```
+```{=html}
+<p>
+```
+`<a href="https://github.com/mateusaug1/AugMusic">`{=html}Repositório`</a>`{=html}
+·
+`<a href="https://github.com/mateusaug1/AugMusic/issues">`{=html}Reportar
+problema`</a>`{=html} ·
+`<a href="https://github.com/mateusaug1/AugMusic/issues">`{=html}Solicitar
+recurso`</a>`{=html}
+```{=html}
+</p>
+```
+:::
 
-  <h1>WMusic</h1>
-
-  <p><strong>Sua música. Seu estilo. Sua experiência.</strong></p>
-
-  <p>
-    <img src="https://img.shields.io/badge/Android-App-10120F?style=flat-square&logo=android&logoColor=F8A5D2" alt="Android app" />
-    <img src="https://img.shields.io/badge/Kotlin-Development-10120F?style=flat-square&logo=kotlin&logoColor=F8A5D2" alt="Kotlin" />
-    <img src="https://img.shields.io/badge/Status-Em%20desenvolvimento-F8A5D2?style=flat-square&labelColor=10120F" alt="Em desenvolvimento" />
-  </p>
-
-  <p>
-    <a href="https://github.com/mateusaug1/AugMusic">Repositório</a>
-    ·
-    <a href="https://github.com/mateusaug1/AugMusic/issues">Reportar problema</a>
-  </p>
-
-</div>
-
----
+------------------------------------------------------------------------
 
 ## Sobre
 
-O **WMusic** é um projeto de aplicativo Android desenvolvido em Kotlin, com uma identidade visual escura, minimalista e marcada por detalhes em verde-lima.
+O **WMusic** é um aplicativo Android de reprodução musical desenvolvido
+em Kotlin e Jetpack Compose. Ele reúne uma biblioteca local, ferramentas
+de reprodução e um modo Online integrado ao YouTube.
 
-O repositório também inclui uma landing page para apresentar o projeto e sua identidade.
+O projeto segue uma identidade visual escura e minimalista, com foco em
+personalização, organização e controle da experiência de uso.
 
-## Identidade visual
+## Recursos
 
-| Elemento | Cor |
-|:--|:--|
-| Fundo | `#10120F` |
-| Destaque | `#F8A5D2` |
+### Reprodução local
 
-A proposta visual prioriza contraste, clareza e uma interface sem excesso de elementos.
+-   Leitura e organização de músicas armazenadas no dispositivo.
+-   Biblioteca por músicas, álbuns e artistas.
+-   Favoritos e playlists.
+-   Fila de reprodução e controles de reprodução.
+-   Player compacto e player em tela cheia.
+-   Reprodução em segundo plano com Media3.
+-   Letras de músicas e busca de letras pelo LRCLIB.
+-   Equalizador de 10 bandas e efeitos de áudio.
+-   Temporizador de desligamento.
+-   Personalização da interface e do comportamento do player.
+
+### Modo Online
+
+O modo Online da versão 130 utiliza exclusivamente serviços do YouTube.
+
+-   Pesquisa de músicas e vídeos com a YouTube Data API v3.
+-   Exploração de conteúdos em alta.
+-   Player incorporado ao aplicativo.
+-   Abas Início, Pesquisar e Biblioteca.
+-   Músicas salvas, playlists, histórico e mais ouvidas.
+-   Fila de reprodução, velocidade, repetição e reprodução aleatória.
+-   Letras sincronizadas quando disponíveis.
+
+**O modo Online não possui integração com Spotify.** A versão 130
+removeu o Spotify do aplicativo. Também não oferece download nem
+extração de áudio do YouTube.
+
+### Privacidade e segurança
+
+-   Dados da biblioteca Online armazenados localmente no dispositivo.
+-   Chave da API informada pelo usuário protegida com Android Keystore.
+-   Restrições de navegação no player incorporado.
+-   Bloqueio de tráfego sem HTTPS.
+-   Regras de backup para dados do modo Online.
+
+## Capturas de tela
+
+::: {align="center"}
+`<img src="assets/screenshots/img1.png" alt="Tela do WMusic" width="31%" />`{=html}
+`<img src="assets/screenshots/img2.png" alt="Interface do WMusic" width="31%" />`{=html}
+`<img src="assets/screenshots/img4.png" alt="Player do WMusic" width="31%" />`{=html}
+:::
 
 ## Tecnologias
 
-- **Kotlin** — desenvolvimento Android
-- **Gradle** — configuração e compilação
-- **Android SDK** — ferramentas para Android
-- **HTML e CSS** — landing page
-- **Git e GitHub** — versionamento do projeto
+  Tecnologia              Utilização
+  ----------------------- -----------------------------------
+  Kotlin                  Linguagem principal do aplicativo
+  Jetpack Compose         Interface Android
+  Gradle                  Configuração e compilação
+  Android SDK             Plataforma de desenvolvimento
+  Media3 / ExoPlayer      Reprodução local
+  YouTube Data API v3     Pesquisa de conteúdo Online
+  YouTube IFrame Player   Reprodução incorporada
+  LRCLIB                  Pesquisa de letras
+  HTML e CSS              Landing page
+  Git e GitHub            Versionamento e hospedagem
 
-## Estrutura
+## Identidade visual
 
-```text
+  Elemento   Cor
+  ---------- -----------
+  Fundo      `#10120F`
+  Destaque   `#F8A5D2`
+
+A interface utiliza uma base escura, contraste controlado e detalhes em
+rosa para destacar ações e informações importantes.
+
+## Estrutura do projeto
+
+``` text
 AugMusic/
-├── .github/workflows/
+├── .github/
+│   └── workflows/
+│       └── android.yml
 ├── app/
+│   ├── build.gradle.kts
 │   ├── proguard-rules.pro
 │   └── src/main/
 │       ├── java/com/augustos/augmusic/
-│       │   ├── MainActivity.kt        # Activity, tema e conexão com o serviço
-│       │   ├── AppRoot.kt             # navegação, permissões, painéis e Player Full (overlay)
-│       │   ├── AppNav.kt              # estado de navegação e ações compartilhadas
-│       │   ├── HomeScreen.kt          # tela inicial
-│       │   ├── LibraryScreen.kt       # músicas, álbuns, artistas, playlists, favoritos
-│       │   ├── SearchScreen.kt        # pesquisa
-│       │   ├── SettingsScreens.kt     # 8 categorias de configurações
-│       │   ├── FullPlayer.kt          # Player Full (fundo dinâmico, gestos)
-│       │   ├── MiniPlayer.kt          # Mini Player personalizável
-│       │   ├── Sheets.kt              # menu da música, fila, letras
-│       │   ├── Dialogs.kt             # ordenar, editar, playlists, timer, velocidade
-│       │   ├── EqualizerDialog.kt     # equalizador de 10 bandas
-│       │   ├── Components.kt          # capas, chips, estados vazios
-│       │   ├── Theme.kt               # tema claro/escuro/automático + cor de destaque
-│       │   ├── AppSettings.kt         # todas as preferências (JSON)
-│       │   ├── MainViewModel.kt       # estado: biblioteca, filtros, playlists, backup
-│       │   ├── LibraryFilter.kt       # Whitelist/Blacklist por pasta
-│       │   ├── BackupManager.kt       # exportar/validar/restaurar JSON
-│       │   ├── LyricsLoader.kt        # letras salvas, arquivos e pesquisa (LRCLIB)
-│       │   ├── MusicService.kt        # ExoPlayer + MediaSession (segundo plano)
-│       │   ├── AudioEffects.kt, SleepTimer.kt, PlayerState.kt
-│       │   ├── LibraryRepository.kt, LibraryData.kt, UserData.kt
-│       │   ├── ArtworkLoader.kt, ArtworkProvider.kt
-│       │   └── Actions.kt, Models.kt, Formatters.kt
+│       │   ├── MainActivity.kt
+│       │   ├── AppRoot.kt
+│       │   ├── AppNav.kt
+│       │   ├── MainViewModel.kt
+│       │   ├── HomeScreen.kt
+│       │   ├── LibraryScreen.kt
+│       │   ├── SearchScreen.kt
+│       │   ├── FullPlayer.kt
+│       │   ├── MiniPlayer.kt
+│       │   ├── MusicService.kt
+│       │   ├── Online.kt
+│       │   ├── OnlineScreen.kt
+│       │   ├── OnlinePlayer.kt
+│       │   ├── YtHost.kt
+│       │   ├── SecureStore.kt
+│       │   ├── Lyrics.kt
+│       │   ├── LyricsLoader.kt
+│       │   ├── SettingsScreens.kt
+│       │   └── ...
 │       ├── res/
 │       └── AndroidManifest.xml
 ├── assets/
-├── gradle/wrapper/
+│   ├── icon_music.png
+│   ├── icon_music_app.png
+│   └── screenshots/
+├── gradle/
+│   └── wrapper/
+├── privacy/
+│   └── index.html
 ├── index.html
 ├── CHANGELOG.md
 ├── README.md
@@ -90,60 +172,120 @@ AugMusic/
 └── gradlew
 ```
 
+A estrutura acima destaca os principais diretórios e arquivos. Outros
+componentes auxiliares podem existir no projeto.
+
 ## Começar
 
 ### Requisitos
 
-- Git
-- JDK e Android SDK compatíveis com a configuração do projeto
+-   Git
+-   JDK 17
+-   Android SDK 35
+-   Android Build Tools 35.0.0
 
-### Clonar o projeto
+### Clonar o repositório
 
-```bash
+``` bash
 git clone https://github.com/mateusaug1/AugMusic.git
 cd AugMusic
 ```
 
-### Compilar uma versão de depuração
+### Compilar o APK Debug
 
-```bash
+``` bash
 chmod +x gradlew
 ./gradlew assembleDebug
 ```
 
-Se a compilação for concluída, o APK normalmente será gerado em:
+O APK de depuração será gerado em:
 
-```text
+``` text
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-A compilação depende das versões e ferramentas exigidas pelo ambiente Android configurado.
+## Configurar a chave do YouTube
 
-## Landing page
+O modo Online utiliza uma chave da **YouTube Data API v3**.
 
-A página de apresentação está no arquivo [`index.html`](index.html). Para visualizar a página, abra esse arquivo em um navegador ou publique-o em uma hospedagem de sites estáticos.
+1.  Acesse o Google Cloud Console.
+2.  Crie ou selecione um projeto.
+3.  Ative a YouTube Data API v3.
+4.  Crie uma chave de API.
+5.  Configure a chave no GitHub Actions como secret `YOUTUBE_API_KEY`.
 
-## Novidades da V12.0
+Para compilação local, a chave também pode ser informada em
+`local.properties`:
 
-Veja o [`CHANGELOG.md`](CHANGELOG.md) para a lista completa de correções, desempenho e estabilidade.
+``` properties
+YOUTUBE_API_KEY=sua_chave_aqui
+```
 
-## Status
+Não publique sua chave no repositório. Restrinja-a no Google Cloud
+conforme as opções disponíveis para o tipo de chave utilizado.
 
-**Em desenvolvimento.** Recursos, compatibilidade e instruções podem mudar conforme o projeto evolui.
+Se nenhuma chave estiver embutida na compilação, o aplicativo permite
+que o usuário informe sua própria chave nas configurações do modo
+Online.
+
+## Compilação e releases
+
+O projeto utiliza GitHub Actions para automatizar as compilações.
+
+-   Push nas branches configuradas: compilação Debug.
+-   Execução manual do workflow: compilação Debug.
+-   Push de uma tag iniciada por `v`: compilação Release e publicação de
+    uma GitHub Release.
+
+A assinatura do APK Release depende dos secrets já configurados no
+repositório:
+
+-   `KEYSTORE_BASE64`
+-   `KEYSTORE_PASSWORD`
+-   `KEY_ALIAS`
+-   `KEY_PASSWORD`
+
+A chave privada de assinatura não deve ser incluída no repositório.
+Mantenha o keystore e seus dados de acesso protegidos.
+
+## Landing page e privacidade
+
+-   [`index.html`](index.html): página de apresentação do WMusic.
+-   [`privacy/index.html`](privacy/index.html): página de privacidade do
+    projeto.
+
+## Histórico de versões
+
+As alterações, correções e novidades estão documentadas no
+[`CHANGELOG.md`](CHANGELOG.md).
+
+### Versão 130.0.0
+
+A V130 introduz o novo modo Online baseado exclusivamente no YouTube,
+biblioteca Online com dados locais, player incorporado e melhorias de
+segurança e privacidade.
+
+A versão ainda depende de testes em dispositivos reais e da configuração
+da chave da YouTube Data API v3.
 
 ## Contribuir
 
-1. Faça um fork do repositório.
-2. Crie uma branch para sua alteração.
-3. Faça as modificações e teste.
-4. Abra um pull request explicando o que mudou.
+Contribuições, sugestões e relatos de problemas são bem-vindos.
+
+1.  Faça um fork do repositório.
+2.  Crie uma branch para sua alteração.
+3.  Implemente e teste as mudanças.
+4.  Abra um Pull Request com uma descrição objetiva.
+
+Para relatar erros ou sugerir melhorias, utilize a seção
+[Issues](https://github.com/mateusaug1/AugMusic/issues).
 
 ## Desenvolvedor
 
 **Mateus Augusto** · [@mateusaug1](https://github.com/mateusaug1)
 
----
+------------------------------------------------------------------------
 
-<div align="center">
-  <sub>WMusic — Sua música. Seu estilo.</sub>
-</div>
+::: {align="center"}
+`<sub>`{=html}WMusic · Sua música. Seu estilo.`</sub>`{=html}
+:::
