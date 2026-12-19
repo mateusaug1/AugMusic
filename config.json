@@ -8,7 +8,7 @@
     "releasesUrl": "https://github.com/mateusaug1/AugMusic/releases"
   },
   "popup": {
-    "ativo": true,
+    "ativo": false,
     "titulo": "Atualização em andamento",
     "mensagem": "O WMusic está sendo atualizado para a 130.0.0. O download do APK ainda não está disponível — assim que a nova versão for liberada, você poderá baixá-la aqui. Enquanto isso, acompanhe o progresso pelo repositório oficial no GitHub.",
     "botaoPrimario": {
