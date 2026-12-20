@@ -1090,7 +1090,7 @@ private fun VideoPage(vm: MainViewModel, onBack: () -> Unit) {
             ToggleRow(
                 "Ativar videoclipes", "Procura o videoclipe da música pela API oficial do YouTube e toca no player do YouTube",
                 vm.videoEnabled
-            ) { on -> vm.setVideoEnabled(on) }
+            ) { on -> vm.updateVideoEnabled(on) }
             if (BuildConfig.YOUTUBE_API_KEY.isBlank()) {
                 OutlinedTextField(
                     value = keyInput, onValueChange = { keyInput = it; vm.saveVideoKey(it) },

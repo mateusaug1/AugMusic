@@ -82,7 +82,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
     /** A chave embutida no build (BuildConfig) tem prioridade; senão vale a digitada pelo usuário. */
     val ytKey: String get() = BuildConfig.YOUTUBE_API_KEY.ifBlank { videoKeyInput }
 
-    fun setVideoEnabled(on: Boolean) { videoPrefs.enabled = on; videoEnabled = on }
+    fun updateVideoEnabled(on: Boolean) { videoPrefs.enabled = on; videoEnabled = on }
     fun saveVideoKey(key: String) { videoPrefs.key = key; videoKeyInput = videoPrefs.key }
 
     fun clearStats() {
@@ -90,7 +90,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) { playStore.clear() }
     }
 
-    fun setProfilePhoto(uri: String?) {
+    fun updateProfilePhoto(uri: String?) {
         store.profilePhoto = uri
         profilePhoto = uri
     }
