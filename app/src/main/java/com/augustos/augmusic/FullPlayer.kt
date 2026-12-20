@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.runtime.CompositionLocalProvider
@@ -89,7 +90,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -127,7 +127,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
-internal enum class PlayerMenuAction { DETAILS, SIGNAL, EDIT, SHARE, PLAYLIST, RINGTONE, LOCATE, LYRICS, SETTINGS }
+internal enum class PlayerMenuAction { DETAILS, SIGNAL, VIDEO, EDIT, SHARE, PLAYLIST, RINGTONE, LOCATE, LYRICS, SETTINGS }
 
 // ------------------------------------------------------------------ fundo dinâmico
 
@@ -576,6 +576,7 @@ private fun FullPlayerBody(
                             item("Equalizador", Icons.Default.Equalizer) { onEqualizer() }
                             item(if (sleepActive) "Temporizador (ativo)" else "Temporizador", Icons.Default.Timer) { onTimer() }
                             item("Velocidade (${ps.speed}×)", Icons.Default.Speed) { onSpeed() }
+                            item("Videoclipe", Icons.Default.Videocam) { onMenuAction(PlayerMenuAction.VIDEO) }
                             item("Caminho do sinal", Icons.Default.GraphicEq) { onMenuAction(PlayerMenuAction.SIGNAL) }
                             item("Detalhes da música", Icons.Default.Info) { onMenuAction(PlayerMenuAction.DETAILS) }
                             item("Editar informações", Icons.Default.Edit) { onMenuAction(PlayerMenuAction.EDIT) }

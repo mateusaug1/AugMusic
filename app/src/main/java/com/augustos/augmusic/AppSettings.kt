@@ -83,6 +83,7 @@ internal data class AppSettings(
     val lyricsStyle: String = "wave",
     val lyricsOffsetMs: Int = 0,
     val lyricsAutoSearch: Boolean = true,
+    val fadeSeconds: Int = 0,
     // biblioteca
     val libraryMode: LibraryMode = LibraryMode.BLACKLIST,
     val whitelist: List<String> = emptyList(),
@@ -149,7 +150,7 @@ internal data class AppSettings(
         put("lyricsEnabled", lyricsEnabled); put("lyricsOnlineSearch", lyricsOnlineSearch)
         put("lyricsTextSize", lyricsTextSize)
         put("lyricsAlign", lyricsAlign); put("lyricsStyle", lyricsStyle)
-        put("lyricsOffsetMs", lyricsOffsetMs); put("lyricsAutoSearch", lyricsAutoSearch)
+        put("lyricsOffsetMs", lyricsOffsetMs); put("lyricsAutoSearch", lyricsAutoSearch); put("fadeSeconds", fadeSeconds)
         put("libraryMode", libraryMode.name)
         put("whitelist", JSONArray(whitelist)); put("blacklist", JSONArray(blacklist))
         put("gestures", JSONObject().apply {
@@ -197,6 +198,7 @@ internal data class AppSettings(
                 lyricsStyle = o.optString("lyricsStyle", d.lyricsStyle).takeIf { it in listOf("wave", "focus", "simple") } ?: d.lyricsStyle,
                 lyricsOffsetMs = o.optInt("lyricsOffsetMs", d.lyricsOffsetMs).coerceIn(-5000, 5000),
                 lyricsAutoSearch = o.optBoolean("lyricsAutoSearch", d.lyricsAutoSearch),
+                fadeSeconds = o.optInt("fadeSeconds", d.fadeSeconds).coerceIn(0, 12),
                 libraryMode = o.enumOr("libraryMode", d.libraryMode),
                 whitelist = o.strings("whitelist"),
                 blacklist = o.strings("blacklist"),

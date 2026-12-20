@@ -73,221 +73,24 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch(Dispatchers.IO) { playStore.append(e) }
     }
 
-    // ---- modo online (V130): só YouTube; tudo pessoal fica neste aparelho
-    private val onlineStore = OnlineStore(application)
-    private val libStore = OnlineLibraryStore(application)
-
-    var onlineMode by mutableStateOf(onlineStore.online)
+    // ---- videoclipes (V140): preferências locais; a chave digitada fica cifrada
+    private val videoPrefs = VideoPrefs(application)
+    var videoEnabled by mutableStateOf(videoPrefs.enabled)
         private set
-    var youtubeMode by mutableStateOf(onlineStore.youtubeMode)
+    var videoKeyInput by mutableStateOf(videoPrefs.key)
         private set
-    var youtubeKey by mutableStateOf(onlineStore.youtubeKey)
-        private set
-    var onlineMessage by mutableStateOf<String?>(null)
-    /** Busca pedida de outra tela (ex.: toque num gênero no Início); a tela de Pesquisa consome. */
-    var pendingSearch by mutableStateOf<String?>(null)
-
     /** A chave embutida no build (BuildConfig) tem prioridade; senão vale a digitada pelo usuário. */
-    val ytKey: String get() = BuildConfig.YOUTUBE_API_KEY.ifBlank { youtubeKey }
+    val ytKey: String get() = BuildConfig.YOUTUBE_API_KEY.ifBlank { videoKeyInput }
 
-    fun updateOnlineMode(on: Boolean) { onlineStore.online = on; onlineMode = on }
-    fun updateYoutubeMode(m: String) { onlineStore.youtubeMode = m; youtubeMode = m }
-    fun saveYoutubeKey(key: String) { onlineStore.youtubeKey = key; youtubeKey = onlineStore.youtubeKey }
-
-    // ---- biblioteca online (salvas, playlists, histórico, buscas)
-    var onlineFavs by mutableStateOf<List<OnlineTrack>>(emptyList())
-        private set
-    var onlinePlaylists by mutableStateOf<List<OnlinePlaylist>>(emptyList())
-        private set
-    var onlineHistory by mutableStateOf<List<OnlineHistoryItem>>(emptyList())
-        private set
-    var recentSearches by mutableStateOf<List<String>>(emptyList())
-        private set
-
-    init {
-        viewModelScope.launch {
-            onlineFavs = withContext(Dispatchers.IO) { libStore.loadFavs() }
-            onlinePlaylists = withContext(Dispatchers.IO) { libStore.loadPlaylists() }
-            onlineHistory = withContext(Dispatchers.IO) { libStore.loadHistory() }
-            recentSearches = withContext(Dispatchers.IO) { libStore.loadSearches() }
-        }
-    }
-
-    fun isOnlineFav(t: OnlineTrack) = onlineFavs.any { it.key == t.key }
-
-    fun toggleOnlineFav(t: OnlineTrack) {
-        val next = if (isOnlineFav(t)) onlineFavs.filterNot { it.key == t.key } else listOf(t) + onlineFavs
-        onlineFavs = next
-        viewModelScope.launch(Dispatchers.IO) { libStore.saveFavs(next) }
-    }
-
-    fun clearOnlineFavs() {
-        onlineFavs = emptyList()
-        viewModelScope.launch(Dispatchers.IO) { libStore.saveFavs(emptyList()) }
-    }
-
-    private fun persistPlaylists(list: List<OnlinePlaylist>) {
-        onlinePlaylists = list
-        viewModelScope.launch(Dispatchers.IO) { libStore.savePlaylists(list) }
-    }
-
-    fun createOnlinePlaylist(name: String, first: OnlineTrack? = null): String {
-        val id = System.currentTimeMillis().toString(36)
-        val n = name.trim().ifBlank { "Nova playlist" }
-        persistPlaylists(onlinePlaylists + OnlinePlaylist(id, n, listOfNotNull(first)))
-        return id
-    }
-
-    fun renamePlaylist(id: String, name: String) {
-        val n = name.trim().ifBlank { return }
-        persistPlaylists(onlinePlaylists.map { if (it.id == id) OnlinePlaylist(it.id, n, it.tracks) else it })
-    }
-
-    fun deleteOnlinePlaylist(id: String) { persistPlaylists(onlinePlaylists.filterNot { it.id == id }) }
-
-    fun addToPlaylist(id: String, t: OnlineTrack) {
-        persistPlaylists(onlinePlaylists.map { p ->
-            if (p.id == id && p.tracks.none { it.key == t.key }) OnlinePlaylist(p.id, p.name, p.tracks + t) else p
-        })
-    }
-
-    fun removeFromPlaylist(id: String, t: OnlineTrack) {
-        persistPlaylists(onlinePlaylists.map { p -> if (p.id == id) OnlinePlaylist(p.id, p.name, p.tracks.filterNot { it.key == t.key }) else p })
-    }
-
-    fun addSearch(q: String) {
-        val clean = q.trim()
-        if (clean.isEmpty()) return
-        val next = (listOf(clean) + recentSearches.filterNot { it.equals(clean, ignoreCase = true) }).take(12)
-        recentSearches = next
-        viewModelScope.launch(Dispatchers.IO) { libStore.saveSearches(next) }
-    }
-
-    fun clearSearches() {
-        recentSearches = emptyList()
-        viewModelScope.launch(Dispatchers.IO) { libStore.saveSearches(emptyList()) }
-    }
-
-    fun clearOnlineHistory() {
-        onlineHistory = emptyList()
-        viewModelScope.launch(Dispatchers.IO) { libStore.saveHistory(emptyList()) }
-    }
-
-    // ---- fila e reprodução (player do YouTube incorporado, ver YtHost)
-    var ytQueue by mutableStateOf<List<OnlineTrack>>(emptyList())
-        private set
-    var ytIndex by mutableIntStateOf(0)
-        private set
-    var ytShuffle by mutableStateOf(false)
-        private set
-    /** 0 = não repetir, 1 = repetir a fila, 2 = repetir a faixa. */
-    var ytRepeat by mutableIntStateOf(0)
-        private set
-    /** Aumenta quando a mesma faixa precisa recomeçar (repetir faixa / voltar com a fila de 1 item). */
-    var ytRestartTick by mutableIntStateOf(0)
-        private set
-    /** Instante (ms) em que o temporizador de sono pausa a música; 0 = desligado. */
-    var sleepAtMs by mutableStateOf(0L)
-    val ytOpen: Boolean get() = ytQueue.isNotEmpty()
-    val ytCurrent: OnlineTrack? get() = ytQueue.getOrNull(ytIndex)
-
-    fun playOnline(queue: List<OnlineTrack>, index: Int) {
-        if (queue.getOrNull(index) == null) return
-        ytQueue = queue
-        ytIndex = index
-    }
-
-    fun ytSelect(i: Int) { if (i in ytQueue.indices) ytIndex = i }
-
-    /** Insere a faixa logo depois da atual (ou começa a tocar, se a fila estiver vazia). */
-    fun ytPlayNext(t: OnlineTrack) {
-        if (ytQueue.isEmpty()) { ytQueue = listOf(t); ytIndex = 0; return }
-        val q = ytQueue.toMutableList()
-        q.add((ytIndex + 1).coerceAtMost(q.size), t)
-        ytQueue = q
-    }
-
-    /** Coloca a faixa no fim da fila. */
-    fun ytEnqueue(t: OnlineTrack) {
-        if (ytQueue.isEmpty()) { ytQueue = listOf(t); ytIndex = 0 } else ytQueue = ytQueue + t
-    }
-
-    /** Tira uma faixa da fila (se for a atual, passa para a seguinte). */
-    fun ytRemoveAt(i: Int) {
-        if (i !in ytQueue.indices) return
-        val q = ytQueue.toMutableList()
-        q.removeAt(i)
-        if (q.isEmpty()) { closeYt(); return }
-        ytQueue = q
-        if (i < ytIndex) ytIndex-- else if (ytIndex > q.lastIndex) ytIndex = q.lastIndex
-    }
-
-    fun ytToggleShuffle() { ytShuffle = !ytShuffle }
-    fun ytCycleRepeat() { ytRepeat = (ytRepeat + 1) % 3 }
-
-    /** Avança na fila. [auto] = terminou sozinha (respeita "repetir faixa"); senão foi o usuário. */
-    fun ytAdvance(auto: Boolean) {
-        if (ytQueue.isEmpty()) return
-        if (auto && ytRepeat == 2) { ytRestartTick++; return }
-        when {
-            ytShuffle && ytQueue.size > 1 -> ytIndex = ytQueue.indices.filter { it != ytIndex }.random()
-            ytIndex < ytQueue.lastIndex -> ytIndex++
-            ytRepeat == 1 -> ytIndex = 0
-            auto -> Unit          // fim da fila
-            else -> ytRestartTick++
-        }
-    }
-
-    fun ytPrevious() {
-        if (ytQueue.isEmpty()) return
-        when {
-            ytIndex > 0 -> ytIndex--
-            ytRepeat == 1 -> ytIndex = ytQueue.lastIndex
-            else -> ytRestartTick++
-        }
-    }
-
-    fun onYtEnded() = ytAdvance(auto = true)
-
-    /** A faixa começou a tocar de verdade: entra no histórico local. */
-    fun onYtStarted(id: String) {
-        val t = ytQueue.firstOrNull { it.id == id } ?: return
-        val next = (listOf(OnlineHistoryItem(System.currentTimeMillis(), t)) + onlineHistory).take(500)
-        onlineHistory = next
-        viewModelScope.launch(Dispatchers.IO) { libStore.saveHistory(next) }
-    }
-
-    fun closeYt() { ytQueue = emptyList(); ytIndex = 0; sleepAtMs = 0L }
-
-    // ---- limpeza
-    /** Remove cookies e armazenamento do player incorporado do YouTube. */
-    fun clearWebViewData() {
-        runCatching {
-            android.webkit.CookieManager.getInstance().removeAllCookies(null)
-            android.webkit.WebStorage.getInstance().deleteAllData()
-        }
-    }
-
-    /** Limpeza total do modo Online: chave digitada, salvas, playlists, histórico, buscas, caches e dados do player. */
-    fun wipeOnlineData() {
-        onlineStore.clearAll()
-        OnlineCache.clear()
-        closeYt()
-        youtubeKey = ""
-        youtubeMode = "music"
-        onlineFavs = emptyList(); onlinePlaylists = emptyList(); onlineHistory = emptyList(); recentSearches = emptyList()
-        onlineMode = false
-        viewModelScope.launch(Dispatchers.IO) { libStore.deleteAll() }
-        clearWebViewData()
-        onlineMessage = null
-    }
+    fun setVideoEnabled(on: Boolean) { videoPrefs.enabled = on; videoEnabled = on }
+    fun saveVideoKey(key: String) { videoPrefs.key = key; videoKeyInput = videoPrefs.key }
 
     fun clearStats() {
         playEvents = emptyList()
         viewModelScope.launch(Dispatchers.IO) { playStore.clear() }
     }
 
-    fun updateProfilePhoto(uri: String?) {
+    fun setProfilePhoto(uri: String?) {
         store.profilePhoto = uri
         profilePhoto = uri
     }
@@ -511,7 +314,7 @@ internal class MainViewModel(application: Application) : AndroidViewModel(applic
         @Suppress("DEPRECATION")
         app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
     } catch (_: Exception) {
-        "130.0.0"
+        "140.0.0"
     }
 
     suspend fun exportBackup(uri: Uri, sections: BackupSections): Result<Unit> {

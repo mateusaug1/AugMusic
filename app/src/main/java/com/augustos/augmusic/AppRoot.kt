@@ -78,12 +78,6 @@ private val NAV_ITEMS = listOf(
     GlassTab("library", Icons.Default.LibraryMusic, "Biblioteca")
 )
 
-private val ONLINE_NAV = listOf(
-    GlassTab("home", Icons.Default.Home, "Início"),
-    GlassTab("online_search", Icons.Default.Search, "Pesquisar"),
-    GlassTab("online_library", Icons.Default.LibraryMusic, "Biblioteca")
-)
-
 @Composable
 internal fun AugMusicApp(
     controller: MediaController?,
@@ -112,10 +106,10 @@ internal fun AugMusicApp(
     var showFull by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var showTimer by remember { mutableStateOf(false) }
+    var videoTrack by remember { mutableStateOf<AudioTrack?>(null) }
     var showSpeed by remember { mutableStateOf(false) }
     var showEqualizer by remember { mutableStateOf(false) }
     var showQuick by remember { mutableStateOf(false) }
-    var showMode by remember { mutableStateOf(false) }
     var showSignal by remember { mutableStateOf(false) }
     var showWrapped by remember { mutableStateOf(false) }
     var radioPool by remember { mutableStateOf<List<AudioTrack>?>(null) }
@@ -175,13 +169,61 @@ internal fun AugMusicApp(
 
     DisposableEffect(controller) {
         if (controller == null) return@DisposableEffect onDispose { }
+        var errorStreak = 0
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
-                context.toast("Não foi possível reproduzir esta faixa.")
+                // arquivo corrompido/ilegível: pula para a próxima (sem entrar em loop se toda a fila falhar)
+                errorStreak++
+                val name = controller.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty()
+                if (controller.hasNextMediaItem() && errorStreak <= controller.mediaItemCount.coerceAtLeast(1)) {
+                    context.toast(
+                        if (name.isNotBlank()) "Arquivo ilegível ou corrompido ($name): pulando para a próxima."
+                        else "Arquivo ilegível ou corrompido: pulando para a próxima."
+                    )
+                    controller.seekToNextMediaItem()
+                    controller.prepare()
+                    controller.play()
+                } else {
+                    errorStreak = 0
+                    context.toast("Não foi possível reproduzir as músicas da fila.")
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) errorStreak = 0
             }
         }
         controller.addListener(listener)
         onDispose { controller.removeListener(listener) }
+    }
+
+    // ---------------- fade entre faixas (V140): diminui o volume no fim e sobe no começo da próxima
+    LaunchedEffect(controller, settings.fadeSeconds) {
+        val p = controller ?: return@LaunchedEffect
+        val fadeMs = settings.fadeSeconds * 1000L
+        val canVolume = p.isCommandAvailable(Player.COMMAND_SET_VOLUME)
+        if (fadeMs <= 0L || !canVolume) {
+            if (canVolume) p.volume = 1f
+            return@LaunchedEffect
+        }
+        var lastId: String? = null
+        var itemStart = System.currentTimeMillis()
+        while (true) {
+            delay(150)
+            val id = p.currentMediaItem?.mediaId
+            if (id != lastId) { lastId = id; itemStart = System.currentTimeMillis() }
+            val fadeIn = ((System.currentTimeMillis() - itemStart).toFloat() / fadeMs).coerceIn(0f, 1f)
+            val dur = p.duration
+            val hasNext = p.hasNextMediaItem() || p.repeatMode != Player.REPEAT_MODE_OFF
+            val fadeOut = if (hasNext && dur > 0L && p.isPlaying) ((dur - p.currentPosition).toFloat() / fadeMs).coerceIn(0f, 1f) else 1f
+            p.volume = minOf(fadeIn, fadeOut)
+        }
+    }
+
+    // ---------------- widget da tela inicial: guarda a faixa atual para o widget exibir
+    LaunchedEffect(ps.currentMediaId, ps.isPlaying, currentTrack) {
+        val t = currentTrack
+        WMusicWidget.push(context, t?.takeIf { it.id == ps.currentMediaId }?.title, t?.takeIf { it.id == ps.currentMediaId }?.artist, ps.isPlaying)
     }
 
     // ---------------- dados derivados (memorizados)
@@ -204,46 +246,7 @@ internal fun AugMusicApp(
         m
     }
     LaunchedEffect(nav.destination) {
-        if (nav.destination in listOf("home", "stats", "library", "online_search", "online_library")) lastTab = nav.destination
-    }
-
-    // ---------------- modo Online (V130): YouTube, player único e persistente
-    val yt = remember { YtHost(context, vm) }
-    DisposableEffect(Unit) { onDispose { yt.destroy() } }
-    var showOnlineFull by remember { mutableStateOf(false) }
-
-    // modo Online substitui o conteúdo local: volta ao início, pausa o player local e, ao sair, encerra o player online
-    LaunchedEffect(vm.onlineMode) {
-        showFull = false
-        showOnlineFull = false
-        if (nav.destination != "settings") nav.select("home")
-        if (vm.onlineMode) controller?.pause() else vm.closeYt()
-    }
-    LaunchedEffect(vm.ytCurrent?.id) { vm.ytCurrent?.let { yt.load(it.id) } }
-    LaunchedEffect(vm.ytRestartTick) { if (vm.ytRestartTick > 0) yt.restart() }
-    LaunchedEffect(vm.ytOpen) { if (!vm.ytOpen) { yt.stop(); showOnlineFull = false } }
-    // vídeo bloqueado para incorporação ou com erro: pula para a próxima da fila
-    LaunchedEffect(yt.error) {
-        if (yt.error != null) {
-            delay(2200)
-            if (vm.ytIndex < vm.ytQueue.lastIndex) vm.ytAdvance(auto = false)
-        }
-    }
-    // temporizador de sono
-    LaunchedEffect(vm.sleepAtMs) {
-        val at = vm.sleepAtMs
-        if (at > 0L) {
-            delay((at - System.currentTimeMillis()).coerceAtLeast(0L))
-            yt.pause()
-            vm.sleepAtMs = 0L
-        }
-    }
-    // animação de troca de modo (Local <-> Online)
-    var modeAnim by remember { mutableStateOf<Boolean?>(null) }
-    LaunchedEffect(modeAnim) {
-        val target = modeAnim ?: return@LaunchedEffect
-        delay(650)                  // o conteúdo troca por trás da animação
-        vm.updateOnlineMode(target)
+        if (nav.destination == "home" || nav.destination == "stats" || nav.destination == "library") lastTab = nav.destination
     }
 
     // ---------------- foto de perfil
@@ -252,7 +255,7 @@ internal fun AugMusicApp(
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            vm.updateProfilePhoto(uri.toString())
+            vm.setProfilePhoto(uri.toString())
         }
     }
 
@@ -451,7 +454,8 @@ internal fun AugMusicApp(
         player.prepare()
         player.play()
         playSource = "Arquivo externo"
-        context.toast("Tocando um arquivo fora da biblioteca")
+        val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty()
+        context.toast(if (mime.startsWith("video/")) "Tocando o áudio de um vídeo" else "Tocando um arquivo fora da biblioteca")
     }
 
     // "Abrir com WMusic": toca o arquivo escolhido em outro app e abre o player
@@ -491,7 +495,7 @@ internal fun AugMusicApp(
         )
     }
 
-    BackHandler(enabled = nav.canGoBack && !showFull && !showWrapped && !showOnlineFull) { nav.back() }
+    BackHandler(enabled = nav.canGoBack && !showFull && !showWrapped) { nav.back() }
 
     // ===================================================================== layout (Liquid Glass)
 
@@ -502,22 +506,19 @@ internal fun AugMusicApp(
     // Enquanto há painel/diálogo aberto o app atrás é desfocado (Android 12+), como nos sheets do iOS 26.
     val anyModal = menuTrack != null || detailsTrack != null || editingTrack != null || deleteCandidate != null ||
         playlistToDelete != null || showCreatePlaylist || showAddToPlaylist || showSort || showQueue ||
-        showLyricsOptions || showLyricsProvider || showTimer || showSpeed || showEqualizer || showQuick || showSignal || showMode
+        showLyricsOptions || showLyricsProvider || showTimer || showSpeed || showEqualizer || showQuick || showSignal || videoTrack != null
     val modalBlur by animateDpAsState(
         targetValue = if (anyModal && GLASS_BLUR_SUPPORTED) 16.dp else 0.dp,
         animationSpec = tween(280), label = "modalBlur"
     )
 
     val showTop = (nav.destination == "home" || nav.destination == "stats" ||
-        nav.destination == "online_search" || nav.destination == "online_library" ||
         (nav.destination == "library" && !nav.inLibraryDetail))
     val topTitle = when (nav.destination) {
         "stats" -> "Estatísticas"
-        "library", "online_library" -> "Biblioteca"
-        "online_search" -> "Pesquisar"
+        "library" -> "Biblioteca"
         else -> null
     }
-    val navItems = if (vm.onlineMode) ONLINE_NAV else NAV_ITEMS
 
     CompositionLocalProvider(
         LocalGlassBackdrop provides backdrop,
@@ -530,10 +531,8 @@ internal fun AugMusicApp(
                         AppTopBar(
                             title = topTitle,
                             photoUri = vm.profilePhoto,
-                            onSearch = { if (vm.onlineMode) nav.select("online_search") else nav.openSearch() },
-                            onProfile = { showQuick = true },
-                            online = vm.onlineMode,
-                            onModeClick = { showMode = true }
+                            onSearch = { nav.openSearch() },
+                            onProfile = { showQuick = true }
                         )
                     }
                     // Conteúdo das telas: é a "fonte" do blur das barras, e rola POR BAIXO delas.
@@ -548,14 +547,7 @@ internal fun AugMusicApp(
                             )
                     ) {
                         Crossfade(targetState = nav.destination, animationSpec = tween(220), label = "destination") { dest ->
-                            when {
-                                vm.onlineMode && dest == "online_search" -> OnlineSearch(vm, onChangeMode = { showMode = true })
-                                vm.onlineMode && dest == "online_library" -> OnlineLibrary(vm, onChangeMode = { showMode = true })
-                                vm.onlineMode && dest == "home" -> OnlineHome(
-                                    vm, onChangeMode = { showMode = true },
-                                    onOpenSearch = { q -> vm.pendingSearch = q; nav.select("online_search") }
-                                )
-                                else -> when (dest) {
+                            when (dest) {
                                 "library" -> LibraryScreen(
                                     data = data, vm = vm, nav = nav, ps = ps, actions = actions,
                                     hasPermission = hasPermission, onRequestPermission = requestPermission,
@@ -578,7 +570,6 @@ internal fun AugMusicApp(
                                     hasPermission = hasPermission, onRequestPermission = requestPermission,
                                     playCounts = playCounts
                                 )
-                                }
                             }
                         }
                     }
@@ -591,10 +582,7 @@ internal fun AugMusicApp(
                         .navigationBarsPadding()
                 ) {
                     val mini = currentTrack
-                    if (vm.onlineMode && vm.ytOpen && !showOnlineFull) {
-                        OnlineMiniPlayer(yt, vm, videoVisible = true, onExpand = { showOnlineFull = true })
-                    }
-                    if (!vm.onlineMode && settings.miniEnabled && mini != null) {
+                    if (settings.miniEnabled && mini != null) {
                         MiniPlayer(
                             track = mini, ps = ps, controller = controller, settings = settings,
                             onOpenFull = { showFull = true }, onMenu = { menuTrack = mini }
@@ -604,25 +592,23 @@ internal fun AugMusicApp(
                         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (!vm.onlineMode) {
-                            Box(
-                                Modifier.size(58.dp)
-                                    .glass(CircleShape, elevation = 12.dp, backdrop = true)
-                                    .clip(CircleShape)
-                                    .clickable { if (hasPermission) vm.refresh() else requestPermission() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (vm.isLoading) {
-                                    CircularProgressIndicator(color = c.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
-                                } else {
-                                    Icon(Icons.Default.Refresh, "Atualizar biblioteca", tint = c.text, modifier = Modifier.size(26.dp))
-                                }
+                        Box(
+                            Modifier.size(58.dp)
+                                .glass(CircleShape, elevation = 12.dp, backdrop = true)
+                                .clip(CircleShape)
+                                .clickable { if (hasPermission) vm.refresh() else requestPermission() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (vm.isLoading) {
+                                CircularProgressIndicator(color = c.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(24.dp))
+                            } else {
+                                Icon(Icons.Default.Refresh, "Atualizar biblioteca", tint = c.text, modifier = Modifier.size(26.dp))
                             }
-                            Spacer(Modifier.width(10.dp))
                         }
+                        Spacer(Modifier.width(10.dp))
                         GlassTabBar(
-                            tabs = navItems,
-                            selectedId = if (navItems.any { it.id == nav.destination }) nav.destination else lastTab,
+                            tabs = NAV_ITEMS,
+                            selectedId = if (nav.destination in listOf("home", "stats", "library")) nav.destination else lastTab,
                             onSelect = { nav.select(it) },
                             modifier = Modifier.weight(1f)
                         )
@@ -668,26 +654,15 @@ internal fun AugMusicApp(
                                 PlayerMenuAction.RINGTONE -> setAsRingtone(context, full)
                                 PlayerMenuAction.LOCATE -> openFileLocation(context, full)
                                 PlayerMenuAction.LYRICS -> { showLyrics = true }
+                                PlayerMenuAction.VIDEO -> {
+                                    if (vm.videoEnabled) { controller?.pause(); videoTrack = full } else context.toast("Ative os videoclipes em Configurações > Videoclipes.")
+                                }
                                 PlayerMenuAction.SETTINGS -> { showFull = false; nav.openSettings("player") }
                             }
                         },
                         onGesture = { handleGesture(it) }
                     )
                 }
-            }
-
-            // Player online em tela cheia (mesmo WebView do mini player)
-            AnimatedVisibility(
-                visible = showOnlineFull && vm.ytOpen,
-                enter = slideInVertically(tween(340)) { it } + fadeIn(tween(220)),
-                exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(180))
-            ) {
-                OnlineFullPlayer(yt, vm, onClose = { showOnlineFull = false })
-            }
-
-            // Animação de troca de modo
-            modeAnim?.let { target ->
-                ModeTransitionOverlay(toOnline = target, onFinished = { modeAnim = null })
             }
 
             // Wrapped: história em telas (sobreposição)
@@ -754,14 +729,13 @@ internal fun AugMusicApp(
                 onArtist = { nav.openArtist(track.artistKey, track.artist); menuTrack = null },
                 onAlbum = { nav.openAlbum(track.albumKey, track.album); menuTrack = null },
                 onVideo = {
-                    val q = android.net.Uri.encode("${track.artist} ${track.title}")
-                    runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.youtube.com/results?search_query=$q"))
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }
                     menuTrack = null
+                    if (vm.videoEnabled) {
+                        controller?.pause()     // a música pausa enquanto o videoclipe toca
+                        videoTrack = track
+                    } else {
+                        context.toast("Ative os videoclipes em Configurações > Videoclipes.")
+                    }
                 },
                 onTimer = { showTimer = true; menuTrack = null },
                 onSignal = {
@@ -894,7 +868,7 @@ internal fun AugMusicApp(
                         putExtra(Intent.EXTRA_SUBJECT, "${t.title} — ${t.artist}")
                         putExtra(Intent.EXTRA_TEXT, "${t.title} — ${t.artist}\n\n$body")
                     }
-                    runCatching { context.startActivity(Intent.createChooser(send, "Compartilhar letra").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    runCatching { context.startActivity(Intent.createChooser(send, tr("Compartilhar letra")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
             },
             onHide = { showLyricsOptions = false; showLyrics = false },
@@ -949,11 +923,11 @@ internal fun AugMusicApp(
     }
     if (showQueue) QueueSheet(ps = ps, controller = controller, onDismiss = { showQueue = false })
 
-    if (showMode) {
-        ModeSheet(
-            online = vm.onlineMode,
-            onSwitch = { target -> if (target != vm.onlineMode && modeAnim == null) modeAnim = target },
-            onDismiss = { showMode = false }
+    videoTrack?.let { t ->
+        MusicVideoSheet(
+            title = t.title, artist = t.artist, apiKey = vm.ytKey,
+            onOpenSettings = { nav.openSettings("videoclipes") },
+            onDismiss = { videoTrack = null }
         )
     }
 
@@ -962,7 +936,7 @@ internal fun AugMusicApp(
             photoUri = vm.profilePhoto,
             year = remember { Calendar.getInstance().get(Calendar.YEAR) },
             onChangePhoto = { photoPicker.launch(arrayOf("image/*")) },
-            onResetPhoto = { vm.updateProfilePhoto(null) },
+            onResetPhoto = { vm.setProfilePhoto(null) },
             onWrapped = { showQuick = false; showWrapped = true },
             onSettings = { showQuick = false; nav.openSettings(null) },
             onStats = { showQuick = false; nav.openStats() },

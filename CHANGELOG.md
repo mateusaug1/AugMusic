@@ -1,6 +1,33 @@
 # WMusic — Changelog
 
-## V130.0.0 (versionCode 1300) — modo Online só com YouTube, auditoria de segurança
+## V140.0.0 (versionCode 1400) — idiomas, videoclipes, widget e fim do modo Online
+
+> Não compilado no ambiente de desenvolvimento (sem Android SDK) e não testado em aparelho nem contra o YouTube.
+
+- **Modo Online removido** (Spotify, YouTube e Jamendo). O logo do WMusic voltou a ser só a marca (sem toque) e o seletor de modo e suas animações saíram.
+  Ao atualizar, o app apaga sozinho os restos do modo Online (tokens, salvas, playlists e histórico online) e **mantém a chave do YouTube**
+  que você digitou antes, agora usada nos videoclipes.
+- **Idiomas:** English, Español, Português (Brasil) e Sistema; detecta o idioma do aparelho (o que não for pt/es/en vira inglês),
+  salva a preferência e **troca na hora, sem reiniciar** (Configurações > Idioma e cache). A interface é traduzida por uma tabela
+  (`Translations.kt`, ~580 textos) aplicada pelo novo `Text` do app; textos que ainda não estiverem na tabela aparecem em português.
+- **Limpar cache** (Configurações > Idioma e cache): mostra o tamanho e apaga arquivos temporários sem tocar em músicas, playlists, favoritos ou configurações.
+- **Erros da biblioteca/reprodução:**
+  - sem permissão de armazenamento → a tela inicial pede a permissão (já existia) com botão "Permitir acesso";
+  - arquivo corrompido ou ilegível → o app **pula para a próxima** (com aviso e proteção contra loop);
+  - pasta vazia → aviso "nenhuma música encontrada" ao adicionar uma pasta na whitelist/blacklist.
+- **Videoclipes (02. Music Videos):** menu ⋮ do player e menu da música > **Videoclipe**: procura o clipe pela YouTube Data API v3 oficial
+  (só vídeos que permitem incorporação), toca no player oficial do YouTube com o vídeo visível, pausa a música enquanto toca, lista outras opções,
+  cache de busca de 1 hora e erros claros (sem internet, cota, chave inválida/restrita). Ativar/desativar e chave em Configurações > Videoclipes
+  (a chave também pode vir do secret `YOUTUBE_API_KEY`). Aviso "Conteúdo fornecido pelo YouTube". Sem download.
+- **Widget** da tela inicial: música atual, anterior, tocar/pausar e próxima (funciona com o app fechado).
+- **Fade entre faixas** (Configurações > Reprodução): 0 a 12 s; diminui o volume no fim e sobe no começo da próxima (não sobrepõe as duas).
+- **Gapless:** o player já reproduz sem pausas dentro da fila quando o arquivo traz os dados de gapless; não há opção a ligar.
+- **Todo tipo de áudio e vídeo:** o WMusic aparece em "Abrir com" também para arquivos de vídeo (`video/*`) e toca o áudio deles.
+- Versão: `versionCode 1400`, `versionName 140.0.0`; textos de versão e workflow atualizados.
+- **Não incluído (precisa do `MusicService.kt`, que não faz parte do projeto enviado):** Android Auto (navegação da biblioteca no carro),
+  crossfade com sobreposição real e ajustes finos da Media Session. O serviço atual é um `MediaSessionService`; o Android Auto exige `MediaLibraryService`.
+
+## V130.0.0 [modo Online removido na V140] (versionCode 1300) — modo Online só com YouTube, auditoria de segurança
 
 > Não compilado no ambiente de desenvolvimento (sem Android SDK) e **não testado** contra o YouTube de verdade.
 
@@ -27,7 +54,7 @@
 - Sem download, sem extração de áudio e sem uso de dados de outras pessoas.
 - Observação: o YouTube pode pausar o áudio de players incorporados com a tela desligada; a reprodução vale com o app aberto.
 
-## V125.0.0 (versionCode 1250) — modo Online completo (o Spotify desta versão foi removido na V130)
+## V125.0.0 [modo Online removido na V140] (versionCode 1250) — modo Online completo (o Spotify desta versão foi removido na V130)
 
 > Não compilado no ambiente de desenvolvimento (sem Android SDK) e não testado contra as APIs reais.
 
@@ -44,7 +71,7 @@
 - **Configurações > Modo Online:** liga/desliga o modo, escolhe o provedor, entra/sai do Spotify, campos de chave (só aparecem se não estiverem embutidas) e limpar salvas.
 - Sem download de músicas do Spotify/YouTube e sem extração de áudio: ver LEIA-ME-V125.
 
-## V55.0.0 (versionCode 550) — modo Local / Online
+## V55.0.0 [modo Online removido na V140] (versionCode 550) — modo Local / Online
 
 > Não compilado no ambiente de desenvolvimento (sem Android SDK). Compile e teste no aparelho.
 

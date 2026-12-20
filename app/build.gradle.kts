@@ -7,7 +7,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Chaves do modo Online (V125): lidas de variável de ambiente (GitHub secrets), local.properties ou -P. Nunca vão para o git.
+// Chave da YouTube Data API (videoclipes): lidas de variável de ambiente (GitHub secrets), local.properties ou -P. Nunca vão para o git.
 val onlineSecrets = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -36,8 +36,8 @@ android {
         applicationId = "com.augustos.augmusic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1300
-        versionName = "130.0.0"
+        versionCode = 1400
+        versionName = "140.0.0"
         // Metadado de compilação exibido em Configurações › Sobre.
         buildConfigField("String", "YOUTUBE_API_KEY", "\"${onlineSecret("YOUTUBE_API_KEY")}\"")
                 buildConfigField("String", "BUILD_DATE", "\"${LocalDate.now()}\"")

@@ -31,7 +31,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- V25: aparece em "Abrir com" quando o usuário toca num arquivo de música em outro app -->
+            <!-- V25/V140: aparece em "Abrir com" para qualquer arquivo de áudio ou vídeo (de vídeos toca o áudio) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -39,6 +39,7 @@
                 <data android:scheme="content" />
                 <data android:scheme="file" />
                 <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
                 <data android:mimeType="application/ogg" />
                 <data android:mimeType="application/x-ogg" />
                 <data android:mimeType="application/itunes" />
@@ -53,6 +54,18 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- Widget da tela inicial (V140) -->
+        <receiver
+            android:name=".WMusicWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/wmusic_widget_info" />
+        </receiver>
 
         <!-- Serve a capa para a notificação de mídia / tela de bloqueio (uso interno). -->
         <provider

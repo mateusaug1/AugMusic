@@ -35,7 +35,9 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.BarChart
@@ -71,7 +73,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -217,12 +218,14 @@ private val CATEGORIES = listOf(
     Category("player", Icons.Default.PlayCircle, "Player", "Player completo e Mini Player", "Reprodução & UI", 0),
     Category("@eq", Icons.Default.Equalizer, "Equalizador", "10 bandas, bass boost, virtualizer e reverb", "Reprodução & UI", 1),
     Category("@signal", Icons.Default.GraphicEq, "Caminho do sinal", "Do arquivo até a saída de áudio", "Reprodução & UI", 0),
+    Category("reproducao", Icons.Default.GraphicEq, "Reprodução", "Fade entre faixas, gapless e widget", "Reprodução & UI", 0),
+    Category("videoclipes", Icons.Default.Videocam, "Videoclipes (YouTube)", "Procura o videoclipe da música pela API oficial do YouTube e toca no player do YouTube", "Reprodução & UI", 1),
     Category("letras", Icons.Default.Subtitles, "Letras", "Pesquisa e exibição", "Reprodução & UI", 2),
     Category("behavior", Icons.Default.TouchApp, "Gestos e ações", "Toques e deslizes no player", "Reprodução & UI", 1),
-    Category("online", Icons.Default.Cloud, "Modo Online", "YouTube Music, chave, salvas e privacidade", "Dados & Biblioteca", 1),
     Category("@stats", Icons.Default.BarChart, "Estatísticas de escuta", "Tops, histórico e Wrapped", "Dados & Biblioteca", 0),
     Category("biblioteca", Icons.Default.Folder, "Biblioteca e conteúdo", "Pastas, whitelist e blacklist", "Dados & Biblioteca", 1),
     Category("localizador", Icons.Default.MyLocation, "Localizador", "Onde estão suas músicas", "Dados & Biblioteca", 2),
+    Category("idioma", Icons.Default.Language, "Idioma e cache", "Idioma do app e limpeza de cache", "Sistema & Sobre", 1),
     Category("backup", Icons.Default.Backup, "Backup", "Exportação e restauração", "Sistema & Sobre", 0),
     Category("sobre", Icons.Default.Info, "Sobre", "Informações e versão", "Sistema & Sobre", 2)
 )
@@ -248,7 +251,9 @@ internal fun SettingsScreen(
             "behavior" -> BehaviorPage(vm, back)
             "backup" -> BackupPage(vm, back)
             "localizador" -> LocatorPage(vm, onShowInLibrary, back)
-            "online" -> OnlinePage(vm, back)
+            "idioma" -> LanguagePage(back)
+            "videoclipes" -> VideoPage(vm, back)
+            "reproducao" -> PlaybackPage(vm, back)
             "sobre" -> AboutPage(vm, back)
             else -> SettingsHome(nav, hasCurrentTrack, onOpenEqualizer, onOpenSignal)
         }
@@ -532,6 +537,13 @@ private fun LibraryPage(vm: MainViewModel, hasPermission: Boolean, onBack: () ->
         if (uri != null) {
             if (!vm.addFolder(pendingMode, uri)) {
                 context.toast("Esta pasta não pode ser usada (escolha uma pasta do armazenamento interno ou do cartão SD).", true)
+            } else {
+                // pasta sem nenhuma música: avisa (a pasta continua na lista)
+                val list = if (pendingMode == LibraryMode.WHITELIST) vm.settings.whitelist else vm.settings.blacklist
+                val added = list.lastOrNull()
+                if (added != null && vm.rawTracks.none { t -> t.path?.startsWith(added.trimEnd('/') + "/") == true }) {
+                    context.toast("Pasta \"${LibraryFilter.displayName(added)}\": nenhuma música encontrada.", true)
+                }
             }
         }
     }
@@ -978,7 +990,7 @@ private fun AboutPage(vm: MainViewModel, onBack: () -> Unit) {
             val code = info.versionCode.toString()
             name to code
         } catch (_: Exception) {
-            "130.0.0" to "1300"
+            "140.0.0" to "1400"
         }
     }
     PageScaffold("Sobre", onBack) {
@@ -986,7 +998,7 @@ private fun AboutPage(vm: MainViewModel, onBack: () -> Unit) {
             Box(Modifier.size(92.dp).clip(RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) { CoverPlaceholder(Modifier.fillMaxSize()) }
             Spacer(Modifier.height(14.dp))
             Text("WMusic ${appVersionLabel(context)}", color = c.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text("Reprodutor local, com YouTube Music no modo Online", color = c.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            Text("Reprodutor de músicas local", color = c.muted, fontSize = 13.sp, textAlign = TextAlign.Center)
         }
         Section("Versão") {
             InfoRow("Versão", versionName)
@@ -1019,52 +1031,77 @@ private fun InfoRow(label: String, value: String) {
 }
 
 
-// =================================================================== Modo Online (V130)
+// =================================================================== Idioma e cache (V140)
 @Composable
-private fun OnlinePage(vm: MainViewModel, onBack: () -> Unit) {
-    val c = WC
+private fun LanguagePage(onBack: () -> Unit) {
     val context = LocalContext.current
-    var keyInput by remember { mutableStateOf(vm.youtubeKey) }
+    var size by remember { mutableStateOf(cacheSizeBytes(context)) }
+    PageScaffold("Idioma e cache", onBack) {
+        Section("Idioma do aplicativo") {
+            ChoiceRow(
+                "Idioma", listOf("system" to "Sistema", "en" to "English", "es" to "Español", "pt" to "Português (Brasil)"), AppLang.pref
+            ) { v -> AppLang.set(context, v) }
+            InfoRow("Idioma em uso", AppLang.label(AppLang.current))
+            Hint("A troca é imediata, sem reiniciar. Em \"Sistema\", o idioma do aparelho é detectado automaticamente (inglês, espanhol ou português; qualquer outro vira inglês).")
+        }
+        Section("Cache") {
+            InfoRow("Tamanho do cache", formatBytes(size))
+            ActionRow(Icons.Default.Delete, "Limpar cache", "Apaga arquivos temporários e capas em cache. Suas músicas, playlists, favoritos e configurações não são afetados.") {
+                val freed = clearAppCache(context)
+                size = cacheSizeBytes(context)
+                context.toast("Cache limpo: ${formatBytes(freed)} liberados")
+            }
+        }
+    }
+}
+
+// =================================================================== Reprodução (V140)
+@Composable
+private fun PlaybackPage(vm: MainViewModel, onBack: () -> Unit) {
+    val s = vm.settings
+    PageScaffold("Reprodução", onBack) {
+        Section("Fade entre faixas") {
+            SliderRow("Duração do fade", if (s.fadeSeconds == 0) "Desligado" else "Fade de ${s.fadeSeconds} s", s.fadeSeconds.toFloat(), 0f..12f) { v ->
+                vm.updateSettings { it.copy(fadeSeconds = v.toInt()) }
+            }
+            Hint("Diminui o volume no fim de uma música e o sobe no começo da próxima (não sobrepõe as duas). Funciona com o app aberto.")
+        }
+        Section("Sem pausas (gapless)") {
+            Hint("O player já reproduz sem pausas entre faixas da mesma fila, quando o arquivo tem os dados de gapless (comum em MP3 LAME, AAC e FLAC).")
+        }
+        Section("Widget") {
+            Hint("Adicione o widget do WMusic à tela inicial para controlar a reprodução sem abrir o app.")
+        }
+    }
+}
+
+// =================================================================== Videoclipes (V140)
+@Composable
+private fun VideoPage(vm: MainViewModel, onBack: () -> Unit) {
+    val c = WC
+    var keyInput by remember { mutableStateOf(vm.videoKeyInput) }
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = c.text, unfocusedTextColor = c.text, cursorColor = c.accent,
         focusedContainerColor = c.surfaceHigh, unfocusedContainerColor = c.surfaceHigh,
         focusedBorderColor = c.accent, unfocusedBorderColor = Color.Transparent
     )
-    PageScaffold("Modo Online", onBack) {
-        Section("Modo") {
+    PageScaffold("Videoclipes (YouTube)", onBack) {
+        Section("Videoclipes") {
             ToggleRow(
-                "Usar o modo Online", "Troca as abas locais por Início, Pesquisar e Biblioteca do YouTube Music (o logo do WMusic também alterna)",
-                vm.onlineMode
-            ) { on -> vm.updateOnlineMode(on) }
-        }
-        Section("YouTube Music") {
-            ChoiceRow("Buscar por", listOf("music" to "Músicas", "video" to "Vídeos"), vm.youtubeMode) { v -> vm.updateYoutubeMode(v) }
+                "Ativar videoclipes", "Procura o videoclipe da música pela API oficial do YouTube e toca no player do YouTube",
+                vm.videoEnabled
+            ) { on -> vm.setVideoEnabled(on) }
             if (BuildConfig.YOUTUBE_API_KEY.isBlank()) {
                 OutlinedTextField(
-                    value = keyInput, onValueChange = { keyInput = it; vm.saveYoutubeKey(it) },
+                    value = keyInput, onValueChange = { keyInput = it; vm.saveVideoKey(it) },
                     singleLine = true, label = { Text("Chave da YouTube Data API v3") }, shape = RoundedCornerShape(22.dp), colors = fieldColors,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
                 )
-                Hint("Sem login. A chave é gratuita (Google Cloud Console) e fica cifrada neste aparelho. Quem compila o app pode embutir a chave para ninguém precisar digitar.")
+                Hint("A chave é gratuita (Google Cloud Console > YouTube Data API v3) e fica cifrada neste aparelho. Cada busca de videoclipe gasta 100 unidades da cota diária da chave.")
             } else {
-                Hint("Chave da API embutida no app. Sem login. A cota diária da chave é dividida entre todos os usuários do app.")
+                Hint("Chave da API embutida no app. A cota diária é dividida entre todos os usuários.")
             }
-            ActionRow(Icons.Default.Close, "Limpar dados do player do YouTube", "Cookies e armazenamento do player incorporado") {
-                vm.clearWebViewData(); context.toast("Dados do player apagados")
-            }
-        }
-        Section("Dados e privacidade") {
-            InfoRow("Músicas salvas", vm.onlineFavs.size.toString())
-            InfoRow("Playlists", vm.onlinePlaylists.size.toString())
-            InfoRow("Reproduções no histórico", vm.onlineHistory.size.toString())
-            ActionRow(Icons.Default.Close, "Limpar histórico e buscas", "Apaga o histórico de reprodução e as buscas recentes", destructive = true) {
-                vm.clearOnlineHistory(); vm.clearSearches()
-            }
-            ActionRow(Icons.Default.Close, "Limpar salvas online", "Apaga a lista de músicas salvas", destructive = true) { vm.clearOnlineFavs() }
-            ActionRow(Icons.Default.Close, "Apagar todos os dados do modo Online", "Salvas, playlists, histórico, buscas, chave digitada, caches e dados do player; volta ao modo Local", destructive = true) {
-                vm.wipeOnlineData(); context.toast("Dados do modo Online apagados")
-            }
-            Hint("Tudo fica neste aparelho, num diretório privado do app e fora do backup. Não há contas, login nem envio de dados pessoais; a chave digitada fica cifrada (Android Keystore).")
+            Hint("Conteúdo fornecido pelo YouTube.")
         }
     }
 }

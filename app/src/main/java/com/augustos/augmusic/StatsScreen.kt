@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -313,7 +312,7 @@ internal fun StatsScreen(
     }
 
     if (showHistory) {
-        val fmt = remember { SimpleDateFormat("dd/MM HH:mm", Locale.forLanguageTag("pt-BR")) }
+        val fmt = remember { SimpleDateFormat("dd/MM HH:mm", AppLang.locale()) }
         GlassModalSheet(onDismiss = { showHistory = false }) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
                 Text("Histórico de reprodução", color = c.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)

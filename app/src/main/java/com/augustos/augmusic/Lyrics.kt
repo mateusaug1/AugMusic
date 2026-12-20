@@ -41,7 +41,6 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -111,7 +110,7 @@ internal fun LyricsPanel(
 }
 
 @Composable
-internal fun SyncedLyrics(
+private fun SyncedLyrics(
     lines: List<LyricLine>,
     settings: AppSettings,
     positionMs: Long,

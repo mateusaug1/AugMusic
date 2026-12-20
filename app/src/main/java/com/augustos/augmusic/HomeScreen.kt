@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,8 +69,9 @@ private fun greeting(): String {
 }
 
 private fun dateLine(): String {
-    val pt = Locale.forLanguageTag("pt-BR")
-    return SimpleDateFormat("EEEE, d 'DE' MMMM", pt).format(Date()).uppercase(pt)
+    val loc = AppLang.locale()
+    val pattern = if (AppLang.current == "en") "EEEE, MMMM d" else "EEEE, d 'DE' MMMM"
+    return SimpleDateFormat(pattern, loc).format(Date()).uppercase(loc)
 }
 
 // ------------------------------------------------------------------ peças
@@ -215,7 +215,7 @@ internal fun HomeScreen(
     var filter by rememberSaveable { mutableStateOf("Tudo") }
     var vibesExpanded by rememberSaveable { mutableStateOf(false) }
     val hello = remember { greeting() }
-    val dateText = remember { dateLine() }
+    val dateText = remember(AppLang.current) { dateLine() }
     val bottomInset = LocalBottomInset.current
 
     val favorites = remember(data, vm.favorites) { data.sorted.filter { it.id in vm.favorites } }

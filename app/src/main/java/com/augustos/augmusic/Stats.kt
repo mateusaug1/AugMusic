@@ -174,4 +174,4 @@ internal fun formatListening(ms: Long): String {
     }
 }
 
-internal fun formatCount(n: Int): String = String.format(Locale("pt", "BR"), "%,d", n)
+internal fun formatCount(n: Int): String = String.format(AppLang.locale(), "%,d", n)

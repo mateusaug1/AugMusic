@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -188,7 +187,7 @@ internal fun FileDetailsSheet(
     val c = WC
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val dateFmt = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.forLanguageTag("pt-BR")) }
+    val dateFmt = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", AppLang.locale()) }
     val copy: (String) -> Unit = { text ->
         clipboard.setText(AnnotatedString(text))
         context.toast("Copiado")
@@ -240,12 +239,12 @@ internal fun FileDetailsSheet(
         path?.let { add(DetailItem("Caminho completo", it)) }
         add(DetailItem("Formato", format))
         (probe?.mime ?: track.mimeType)?.let { add(DetailItem("Tipo MIME", it)) }
-        add(DetailItem("Tamanho", "${formatBytes(track.size)} (${String.format(Locale("pt", "BR"), "%,d", track.size)} bytes)"))
+        add(DetailItem("Tamanho", "${formatBytes(track.size)} (${String.format(AppLang.locale(), "%,d", track.size)} bytes)"))
         add(DetailItem("URI", track.uri.toString()))
         add(DetailItem("ID na biblioteca", track.id.toString()))
     }
     val audio = buildList {
-        add(DetailItem("Duração", "${formatDuration(track.duration)} (${String.format(Locale("pt", "BR"), "%,d", track.duration)} ms)"))
+        add(DetailItem("Duração", "${formatDuration(track.duration)} (${String.format(AppLang.locale(), "%,d", track.duration)} ms)"))
         val realKbps = (probe?.bitrate ?: live?.bitrate)?.takeIf { it > 0 }?.let { it / 1000 }
         if (realKbps != null) add(DetailItem("Taxa de bits", "$realKbps kbps"))
         if (track.duration > 0L && track.size > 0L) add(DetailItem("Taxa de bits média (tamanho ÷ duração)", "${track.size * 8L / track.duration} kbps"))

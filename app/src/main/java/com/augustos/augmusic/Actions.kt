@@ -27,7 +27,7 @@ internal fun hasAudioPermission(context: Context): Boolean =
     context.checkSelfPermission(audioPermissionName()) == PackageManager.PERMISSION_GRANTED
 
 internal fun Context.toast(message: String, long: Boolean = false) {
-    Toast.makeText(this, message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+    Toast.makeText(this, tr(message), if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
 }
 
 /** Todos os critérios do menu "Ordenar" são reais (colunas do MediaStore lidas uma única vez). */
@@ -105,7 +105,7 @@ internal fun shareTrack(context: Context, track: AudioTrack) {
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     try {
-        context.startActivity(Intent.createChooser(intent, "Compartilhar música"))
+        context.startActivity(Intent.createChooser(intent, tr("Compartilhar música")))
     } catch (_: ActivityNotFoundException) {
         context.toast("Nenhum app disponível para compartilhar.")
     }
