@@ -2,7 +2,7 @@ name: Build WMusic V140.0
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, integracao-v140]
     tags:
       - "v*"
   workflow_dispatch:
